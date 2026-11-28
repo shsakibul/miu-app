@@ -63,7 +63,7 @@ class BanglaTimeTest {
 
     @Test fun wake() {
         org.junit.Assert.assertTrue(com.shsakib.miu.wake.WakeService.isWake("শোনো মিউ"))
-        assertEquals("কাল সকাল ১০টায় স্কুল", com.shsakib.miu.wake.WakeService.stripWake("শোনো মিউ, কাল সকাল ১০টায় স্কুল"))
+        assertEquals(com.shsakib.miu.brain.Bn.nukta("কাল সকাল ১০টায় স্কুল"), com.shsakib.miu.wake.WakeService.stripWake("শোনো মিউ, কাল সকাল ১০টায় স্কুল"))
         org.junit.Assert.assertFalse(com.shsakib.miu.wake.WakeService.isWake("আমি স্কুলে যাব"))
     }
 
