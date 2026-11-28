@@ -73,6 +73,11 @@ class BanglaTimeTest {
         assertEquals(listOf(Action.WhatsApp("আম্মু / Ammu", "আসছি")), Actions.parse("[happy] পাঠাচ্ছি\n[[WHATSAPP|আম্মু / Ammu|আসছি]]"))
     }
 
+    @Test fun creator() {
+        val r = Rules.instant("তোমাকে কে বানিয়েছে?", com.shsakib.miu.data.Db(), now)
+        org.junit.Assert.assertTrue(r!!.contains("সাকিব"))
+    }
+
     @Test fun tags() {
         val full = "ঠিক আছে, মনে করিয়ে দেব।\n[[REMIND|স্কুল|কাল সকাল ১০টায়]]"
         assertEquals("ঠিক আছে, মনে করিয়ে দেব।", Actions.visible(full).trim())

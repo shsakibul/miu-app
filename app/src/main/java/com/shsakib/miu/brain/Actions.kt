@@ -96,6 +96,9 @@ object Rules {
         if (has(t, "কয়টা বাজে", "কটা বাজে", "কয়টা বাজছে", "সময় কত", "টাইম কত")) {
             return "এখন ${BanglaTime.periodWord(now.hour)} ${BanglaTime.clock(now)} বাজে।"
         }
+        if (has(t, "কে বানিয়েছে", "কে বানাইছে", "কে তৈরি করেছে", "কে তৈরি করছে", "কে বানাল", "তোমার মালিক", "তোমার নির্মাতা", "who made you", "who created you")) {
+            return "আমাকে বানিয়েছে SH Studio-র মালিক সাকিব। সে নিজের হাতে আমাকে তৈরি করেছে, যেন আমি তোমাদের সাথে গল্প করতে পারি, পাশে থাকতে পারি।"
+        }
         if (has(t, "কত তারিখ", "তারিখ কত", "কী বার", "কি বার", "কোন বার")) {
             return "আজ ${BanglaTime.nowLine(now).substringBeforeLast(",")}।"
         }
