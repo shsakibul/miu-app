@@ -11,7 +11,10 @@ https://github.com/shsakibul/miu-app/releases/latest/download/Miu.apk
 
 ## কী কী পারে
 - 🎙️ বাংলায় শোনা (Google স্পিচ) ও মিষ্টি কণ্ঠে বলা (Android TTS), বাক্যে বাক্যে সাথে সাথে
-- 🧠 ফোনের ভেতরেই ওপেন-সোর্স AI (Gemma 4 E2B, LiteRT-LM, GPU) — ইন্টারনেট ছাড়া, ফ্রি, সীমাহীন
+- 🧠 অনলাইন AI: Gemini (বাংলায় সেরা), সীমা শেষ হলে নিজে থেকে Groq — দ্রুত উত্তর, কোনো মডেল নামাতে হয় না
+- 🐱 লোগোর মতো অ্যানিমেটেড বিড়াল: খুশি, রাগ, দুঃখ, লজ্জা, অবাক, ঘুম — কথার সাথে মুখ নড়ে, লেজ নাড়ে
+- 🗣️ “শোনো মিউ” বললে অ্যাপের বাইরে থেকেও ভাসমান মিউ চলে আসে
+- ⏱️ পড়ার টাইমার, 🔥 অভ্যাস ও ধারা, ⏳ কাউন্টডাউন, 🕌 নামাজের সময়, 🌤️ আবহাওয়া, ☀️ সকালের শুভেচ্ছা, 📱 হোম স্ক্রিন উইজেট, 💾 ব্যাকআপ
 - 🔔 "কাল সকাল ১০টায় স্কুল, মনে করিয়ে দিও" → ঠিক ১০টায় অ্যালার্ম বাজিয়ে কথা বলে মনে করায়
 - 📝 নোট, ✅ কাজের তালিকা, 💭 মালিকের তথ্য মনে রাখা
 - 🧩 "আমার কথা" পেজ: নিজের পরিচয় আর মিউ-এর নিয়ম লিখে দেওয়া যায়
@@ -19,7 +22,7 @@ https://github.com/shsakibul/miu-app/releases/latest/download/Miu.apk
 - AI ছাড়াও রিমাইন্ডার/অ্যালার্ম/নোট কাজ করে
 
 ## প্রযুক্তি
-Kotlin · Jetpack Compose · LiteRT-LM · AlarmManager · SpeechRecognizer · TextToSpeech.
+Kotlin · Jetpack Compose · Gemini/Groq API · AlarmManager · SpeechRecognizer · TextToSpeech.
 প্রতিবার `main`-এ push করলে GitHub Actions নিজে APK বানিয়ে Releases-এ দেয়।
 
 > `app/miu-dev.jks` শুধু পরীক্ষামূলক (sideload) বিল্ডের জন্য। Play Store-এ দেওয়ার সময় নতুন আপলোড কী ও Play App Signing ব্যবহার হবে।
