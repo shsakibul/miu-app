@@ -47,6 +47,9 @@ class MiuController(private val app: MiuApp) {
     val busy = MutableStateFlow(false)
     val feel = MutableStateFlow(Feel.NORMAL)
     val lastReply = MutableStateFlow("")
+    /** Asks the screen to request a permission (e.g. contacts) — the Activity watches this. */
+    val needPermission = MutableStateFlow<String?>(null)
+    private var pendingImage: String? = null
 
     val act: StateFlow<Act> = combine(busy, app.voice.speaking, app.ear.listening, live) { bz, sp, li, lv ->
         when {
@@ -87,6 +90,21 @@ class MiuController(private val app: MiuApp) {
         live.value = null
     }
 
+    /** A photo (e.g. a book page) for Miu to look at. */
+    fun sendImage(b64: String, text: String = "এই ছবিটা দেখে সহজ করে বুঝিয়ে দাও।") {
+        pendingImage = b64
+        send(text)
+    }
+
+    /** Long-press on Miu = a little pat on the head. */
+    fun pet() {
+        if (busy.value) return
+        setFeel(listOf(Feel.LOVE, Feel.SHY, Feel.HAPPY).random(), 3500)
+        val s = store.value.settings
+        app.voice.stop()
+        app.voice.speak(listOf("মিয়াও! আরও আদর করো।", "হিহি, সুড়সুড়ি লাগে!", "তোমাকে খুব ভালোবাসি!", "প্রররর… আরাম লাগছে!", "আমি তোমার পাশেই আছি।").random(), s.pitch, s.rate)
+    }
+
     fun send(raw: String, viaVoice: Boolean = false) {
         val text = raw.trim()
         if (text.isEmpty()) return
@@ -114,14 +132,16 @@ class MiuController(private val app: MiuApp) {
     }
 
     private suspend fun handle(text: String) {
-        store.addChat("user", text)
+        val image = pendingImage
+        pendingImage = null
+        store.addChat("user", if (image != null) "[ছবি] $text" else text)
         val now = LocalDateTime.now()
 
         pendingRemind?.let { (title, alarm) ->
             BanglaTime.parse(text, now)?.let { at -> pendingRemind = null; createReminder(title, at, alarm, Rules.repeatOf(text)); return }
         }
 
-        Rules.instant(text, store.value, now)?.let { setFeel(Feel.HAPPY, 4000); say(it); return }
+        if (image == null) Rules.instant(text, store.value, now)?.let { setFeel(Feel.HAPPY, 4000); say(it); return }
 
         if (!hasKey()) { offline(text, now); return }
 
@@ -132,7 +152,9 @@ class MiuController(private val app: MiuApp) {
             Weather.get(s.lat, s.lon)?.let { extra = "Weather now: " + it.sentence(s.city) }
         }
 
-        val full = streamReply(Prompt.system(store.value, extra), Prompt.history(store.value, now))
+        var hist = Prompt.history(store.value, now)
+        if (image != null && hist.isNotEmpty()) hist = hist.dropLast(1) + hist.last().copy(imageB64 = image)
+        val full = streamReply(Prompt.system(store.value, extra), hist)
         val visible = Actions.visible(full).trim()
         if (visible.isNotEmpty()) { store.addChat("miu", visible); lastReply.value = visible }
 
@@ -216,8 +238,44 @@ class MiuController(private val app: MiuApp) {
                     Actions.visible(full).trim().takeIf { it.isNotEmpty() }?.let { store.addChat("miu", it); lastReply.value = it }
                 }
             }
+            is Action.Open -> {
+                val name = com.shsakib.miu.phone.Phone.openApp(app, a.app)
+                if (name != null) act("open::$name খোলা হলো") else say("ফোনে ${a.app} খুঁজে পেলাম না।")
+            }
+            is Action.Call -> contact(a.who) { who, num -> com.shsakib.miu.phone.Phone.dial(app, num); act("call::$who — কল করার জন্য প্রস্তুত") }
+            is Action.WhatsApp -> contact(a.who) { who, num -> com.shsakib.miu.phone.Phone.whatsapp(app, num, a.text); act("chat::$who-কে WhatsApp: ${a.text}") }
+            is Action.Play -> { com.shsakib.miu.phone.Phone.play(app, a.query); act("music::YouTube-এ: ${a.query}") }
+            is Action.Torch -> {
+                if (com.shsakib.miu.phone.Phone.torch(app, a.on)) act("torch::টর্চ ${if (a.on) "জ্বালানো হলো" else "বন্ধ"}")
+                else say("টর্চটা চালু করতে পারলাম না।")
+            }
+            is Action.Volume -> { com.shsakib.miu.phone.Phone.volume(app, a.how); act("volume::আওয়াজ ঠিক করা হলো") }
+            is Action.Expense -> { store.addExpense(a.amount, a.what); act("money::খরচ: ${com.shsakib.miu.brain.Bn.bn(a.amount)} টাকা — ${a.what}") }
+            is Action.Birthday -> {
+                val at = BanglaTime.parse(a.whenText, now) ?: BanglaTime.parse(userText, now)
+                if (at == null) say("${a.who}-এর জন্মদিন কবে, তারিখটা বলো তো?")
+                else {
+                    val day = at.toLocalDate()
+                    var on = day.atTime(9, 0); if (!on.isAfter(now)) on = on.plusYears(1)
+                    var before = day.minusDays(1).atTime(21, 0); if (!before.isAfter(now)) before = before.plusYears(1)
+                    Alarms.schedule(app, store.addReminder("আজ ${a.who}-এর জন্মদিন", BanglaTime.toMillis(on), false, kind = "birthday", repeat = "yearly"))
+                    Alarms.schedule(app, store.addReminder("আগামীকাল ${a.who}-এর জন্মদিন", BanglaTime.toMillis(before), false, kind = "birthday", repeat = "yearly"))
+                    act("cake::${a.who}-এর জন্মদিন: ${com.shsakib.miu.brain.Bn.bn(day.dayOfMonth)} ${com.shsakib.miu.brain.Bn.MONTHS[day.monthValue - 1]} (প্রতি বছর মনে করাব)")
+                }
+            }
         }
         MiuWidget.refresh(app)
+    }
+
+    private fun contact(who: String, then: (String, String) -> Unit) {
+        if (!com.shsakib.miu.phone.Phone.hasContacts(app)) {
+            needPermission.value = android.Manifest.permission.READ_CONTACTS
+            say("নাম্বার খুঁজতে তোমার কন্ট্যাক্ট দেখার অনুমতি দাও, তারপর আবার বলো।")
+            return
+        }
+        val hit = com.shsakib.miu.phone.Phone.findNumber(app, who)
+        if (hit == null) say("কন্ট্যাক্টে ${who.substringBefore('/').trim()} নামে কাউকে পেলাম না।")
+        else then(hit.first, hit.second)
     }
 
     private fun createReminder(title: String, at: LocalDateTime, alarm: Boolean, repeat: String = "none") {

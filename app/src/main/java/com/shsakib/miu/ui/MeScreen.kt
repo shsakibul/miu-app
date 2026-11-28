@@ -173,6 +173,14 @@ fun MeScreen(app: MiuApp, ui: UiActions, onBack: () -> Unit) {
             }
         }
 
+        // ---------- water ----------
+        SectionTitle("পানি খাওয়ার রিমাইন্ডার")
+        Glass(Modifier.fillMaxWidth()) {
+            Toggle("প্রতি ২ ঘণ্টায়", "সকাল ৯টা থেকে রাত ৯টা — নরম নোটিফিকেশন", s.waterEnabled) { on ->
+                app.store.setSettings { it.copy(waterEnabled = on) }; Alarms.ensureWater(ctx)
+            }
+        }
+
         // ---------- prayer & place ----------
         SectionTitle("নামাজ ও এলাকা")
         Glass(Modifier.fillMaxWidth()) {
@@ -204,6 +212,7 @@ fun MeScreen(app: MiuApp, ui: UiActions, onBack: () -> Unit) {
             if (Build.VERSION.SDK_INT >= 31 && !Alarms.canExact(ctx)) GhostButton("ঠিক সময়ে অ্যালার্ম", Modifier.padding(bottom = 8.dp)) {
                 runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
+            GhostButton("কন্ট্যাক্ট (মুখে বলে কল/WhatsApp)", Modifier.padding(bottom = 8.dp)) { ui.askContacts() }
             GhostButton("ব্যাটারি সেভার থেকে মিউকে বাদ দাও") {
                 runCatching { ctx.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }

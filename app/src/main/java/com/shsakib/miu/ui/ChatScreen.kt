@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -47,7 +48,7 @@ import com.shsakib.miu.MiuApp
 import com.shsakib.miu.data.ChatMsg
 
 @Composable
-fun ChatScreen(app: MiuApp) {
+fun ChatScreen(app: MiuApp, ui: UiActions) {
     val db by app.store.db.collectAsState()
     val feel by app.miu.feel.collectAsState()
     val act by app.miu.act.collectAsState()
@@ -103,6 +104,10 @@ fun ChatScreen(app: MiuApp) {
         }
 
         Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(50.dp).clip(CircleShape).background(C.card2).border(1.dp, C.line, CircleShape).clickable { ui.pickImage() }, contentAlignment = Alignment.Center) {
+                Icon(androidx.compose.material.icons.Icons.Rounded.AddPhotoAlternate, "ছবি পাঠাও", tint = C.cyan)
+            }
+            Spacer(Modifier.width(8.dp))
             TextField(
                 value = input, onValueChange = { input = it },
                 placeholder = { Text("মিউকে কিছু লেখো…") },

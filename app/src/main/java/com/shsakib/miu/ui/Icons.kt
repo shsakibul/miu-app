@@ -9,6 +9,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.EditNote
@@ -80,6 +88,14 @@ object MiuIcons {
         "focus" -> Icons.Rounded.Timer
         "memory" -> Icons.Rounded.Lightbulb
         "alarm" -> Icons.Rounded.Alarm
+        "open" -> Icons.Rounded.Apps
+        "call" -> Icons.Rounded.Call
+        "chat" -> Icons.Rounded.Forum
+        "music" -> Icons.Rounded.MusicNote
+        "torch" -> Icons.Rounded.FlashlightOn
+        "volume" -> Icons.AutoMirrored.Rounded.VolumeUp
+        "money" -> Icons.Rounded.Payments
+        "cake" -> Icons.Rounded.Cake
         else -> Icons.Rounded.Notifications
     }
 }

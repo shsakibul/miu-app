@@ -13,7 +13,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class Msg(val role: String, val text: String) // role: user | model
+data class Msg(val role: String, val text: String, val imageB64: String? = null) // role: user | model
 
 class ApiError(val code: Int, msg: String) : IOException(msg)
 
@@ -29,10 +29,12 @@ class CloudBrain {
     data class Keys(val gemini: String, val groq: String, val geminiModel: String)
 
     fun stream(keys: Keys, system: String, history: List<Msg>): Flow<String> = flow {
+        val hasImage = history.any { it.imageB64 != null }
         val providers = buildList {
             if (keys.gemini.isNotBlank()) add("gemini")
-            if (keys.groq.isNotBlank()) add("groq")
+            if (keys.groq.isNotBlank() && !hasImage) add("groq")
         }
+        if (hasImage && keys.gemini.isBlank()) throw ApiError(0, "NO_GEMINI_IMAGE")
         if (providers.isEmpty()) throw ApiError(0, "NO_KEY")
         var lastErr: Throwable? = null
         for (p in providers) {
@@ -60,8 +62,10 @@ class CloudBrain {
             put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             val contents = JSONArray()
             merged(history).forEach { m ->
-                contents.put(JSONObject().put("role", if (m.role == "user") "user" else "model")
-                    .put("parts", JSONArray().put(JSONObject().put("text", m.text))))
+                val parts = JSONArray()
+                m.imageB64?.let { parts.put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", it))) }
+                parts.put(JSONObject().put("text", m.text))
+                contents.put(JSONObject().put("role", if (m.role == "user") "user" else "model").put("parts", parts))
             }
             put("contents", contents)
             put("generationConfig", JSONObject().put("temperature", 0.85).put("maxOutputTokens", 800))
@@ -176,7 +180,7 @@ class CloudBrain {
         val out = mutableListOf<Msg>()
         for (m in h) {
             if (m.text.isBlank()) continue
-            if (out.isNotEmpty() && out.last().role == m.role) out[out.size - 1] = Msg(m.role, out.last().text + "\n" + m.text)
+            if (out.isNotEmpty() && out.last().role == m.role) out[out.size - 1] = Msg(m.role, out.last().text + "\n" + m.text, m.imageB64 ?: out.last().imageB64)
             else out += m
         }
         while (out.isNotEmpty() && out.first().role != "user") out.removeAt(0)
@@ -198,6 +202,7 @@ class CloudBrain {
     companion object {
         fun friendly(e: Throwable): String = when {
             e is ApiError && e.message == "NO_KEY" -> "API কী দেওয়া হয়নি"
+            e is ApiError && e.message == "NO_GEMINI_IMAGE" -> "ছবি বুঝতে Gemini কী লাগবে"
             e is ApiError && (e.code == 401 || e.code == 403) -> "API কী সঠিক নয় বা কাজ করছে না"
             e is ApiError && e.code == 429 -> "আজকের ফ্রি সীমা শেষ, একটু পরে চেষ্টা করো"
             e is ApiError && e.code >= 500 -> "সার্ভার ব্যস্ত, একটু পরে আবার বলো"

@@ -91,9 +91,20 @@ class Voice(ctx: Context) : TextToSpeech.OnInitListener {
     }
 }
 
-/** Miu's ears: Android speech recognizer in Bengali. Must be used from the main thread. */
+/**
+ * Miu's ears: Android speech recognizer in Bengali. Must be used from the main thread.
+ * It keeps listening across short pauses and only finishes after ~2 seconds of silence
+ * (or when the mic button is tapped), so Miu never cuts you off mid-sentence.
+ */
 class Ear(private val ctx: Context) {
     private var sr: SpeechRecognizer? = null
+    private val h = android.os.Handler(android.os.Looper.getMainLooper())
+    private val acc = StringBuilder()
+    private var onFinalCb: ((String) -> Unit)? = null
+    private var onErrorCb: ((String?) -> Unit)? = null
+    private var active = false
+    private val finishRunnable = Runnable { finish() }
+
     val listening = MutableStateFlow(false)
     val partial = MutableStateFlow("")
     val level = MutableStateFlow(0f)
@@ -103,33 +114,51 @@ class Ear(private val ctx: Context) {
     fun start(onFinal: (String) -> Unit, onError: (String?) -> Unit) {
         com.shsakib.miu.wake.WakeService.instance?.releaseMic()
         if (!available()) { onError("এই ফোনে কথা শোনার সার্ভিস (Google) পাওয়া যায়নি"); return }
-        runCatching { sr?.destroy() }
+        acc.setLength(0)
         partial.value = ""
+        onFinalCb = onFinal; onErrorCb = onError
+        active = true
+        listening.value = true
+        listenOnce(first = true)
+    }
+
+    private fun joined(extra: String = "") = (acc.toString() + " " + extra).trim().replace(Regex("\\s+"), " ")
+
+    private fun listenOnce(first: Boolean) {
+        runCatching { sr?.destroy() }
         val rec = SpeechRecognizer.createSpeechRecognizer(ctx)
         sr = rec
         rec.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { listening.value = true }
-            override fun onBeginningOfSpeech() {}
+            override fun onReadyForSpeech(params: Bundle?) {
+                listening.value = true
+                // After the first sentence, wait a little for more words before finishing.
+                if (!first) { h.removeCallbacks(finishRunnable); h.postDelayed(finishRunnable, 2200) }
+            }
+            override fun onBeginningOfSpeech() { h.removeCallbacks(finishRunnable) }
             override fun onRmsChanged(rmsdB: Float) { level.value = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f) }
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { level.value = 0f }
             override fun onError(error: Int) {
-                listening.value = false; level.value = 0f
+                if (!active || sr !== rec) return
                 when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_CLIENT -> onError(null)
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> onError("মাইক্রোফোনের অনুমতি দাও")
-                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> onError("কথা বুঝতে ইন্টারনেট লাগছে, অথবা Google-এর অফলাইন বাংলা ভাষা নামাও")
-                    else -> onError(null)
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT, SpeechRecognizer.ERROR_CLIENT,
+                    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> finish()
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> finish("মাইক্রোফোনের অনুমতি দাও")
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                        finish("কথা বুঝতে ইন্টারনেট লাগছে, অথবা Google-এর অফলাইন বাংলা ভাষা নামাও")
+                    else -> finish()
                 }
             }
             override fun onResults(results: Bundle?) {
-                listening.value = false; level.value = 0f
+                if (!active || sr !== rec) return
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                partial.value = ""
-                if (text.isNotBlank()) onFinal(text) else onError(null)
+                if (text.isNotBlank()) { acc.append(' ').append(text) }
+                partial.value = joined()
+                if (acc.isBlank()) { finish(); return }
+                listenOnce(first = false) // keep the ear open for the rest of the sentence
             }
             override fun onPartialResults(partialResults: Bundle?) {
-                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { partial.value = it }
+                partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { partial.value = joined(it) }
             }
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
@@ -139,10 +168,33 @@ class Ear(private val ctx: Context) {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2500L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+            putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 2500L)
         }
-        listening.value = true
-        rec.startListening(intent)
+        runCatching { rec.startListening(intent) }.onFailure { finish() }
     }
 
-    fun stop() { runCatching { sr?.stopListening() }; listening.value = false }
+    private fun finish(err: String? = null) {
+        if (!active) return
+        active = false
+        h.removeCallbacks(finishRunnable)
+        runCatching { sr?.cancel(); sr?.destroy() }
+        sr = null
+        listening.value = false
+        level.value = 0f
+        val text = joined()
+        partial.value = ""
+        if (text.isNotEmpty()) onFinalCb?.invoke(text) else onErrorCb?.invoke(err)
+    }
+
+    /** Tap the mic again = "I'm done talking": send what was heard so far. */
+    fun stop() { if (active) finish() else listening.value = false }
+
+    /** Throw away what was heard (e.g. when the user presses ✕). */
+    fun cancel() {
+        acc.setLength(0); active = false; h.removeCallbacks(finishRunnable)
+        runCatching { sr?.cancel(); sr?.destroy() }; sr = null
+        listening.value = false; partial.value = ""; level.value = 0f
+    }
 }

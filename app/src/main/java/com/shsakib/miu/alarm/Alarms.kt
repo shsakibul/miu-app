@@ -82,13 +82,13 @@ object Alarms {
         // Repeating reminders whose time passed while the phone was off move to their next time.
         app.store.value.reminders.filter { !it.done && it.at <= now && it.repeat != "none" }.forEach { app.store.replaceReminder(it.copy(at = nextAt(it.at, it.repeat))) }
         app.store.value.reminders.forEach { schedule(ctx, it) }
-        ensurePrayer(ctx); ensureMorning(ctx)
+        ensurePrayer(ctx); ensureMorning(ctx); ensureWater(ctx)
     }
 
     fun nextAt(at: Long, repeat: String): Long {
         var t = BanglaTime.fromMillis(at)
         val now = LocalDateTime.now()
-        while (!t.isAfter(now)) t = if (repeat == "weekly") t.plusWeeks(1) else t.plusDays(1)
+        while (!t.isAfter(now)) t = when (repeat) { "weekly" -> t.plusWeeks(1); "yearly" -> t.plusYears(1); else -> t.plusDays(1) }
         return BanglaTime.toMillis(t)
     }
 
@@ -115,6 +115,21 @@ object Alarms {
         schedule(ctx, app.store.addReminder("সকালের শুভেচ্ছা", BanglaTime.toMillis(at), false, kind = "morning", repeat = "daily"))
     }
 
+    /** Gentle water reminders through the day (9am–9pm, every 2 hours). */
+    fun ensureWater(ctx: Context) {
+        val app = MiuApp.get(ctx)
+        val on = app.store.value.settings.waterEnabled
+        val existing = app.store.value.reminders.filter { it.kind == "water" }
+        if (on && existing.size == 7) return
+        existing.forEach { remove(ctx, it.id) }
+        if (!on) return
+        for (h in listOf(9, 11, 13, 15, 17, 19, 21)) {
+            var at = LocalDate.now().atTime(h, 0)
+            if (!at.isAfter(LocalDateTime.now())) at = at.plusDays(1)
+            schedule(ctx, app.store.addReminder("পানি খাওয়ার সময়", BanglaTime.toMillis(at), false, kind = "water", repeat = "daily"))
+        }
+    }
+
     fun message(app: MiuApp, r: Reminder): String {
         val p = app.store.value.profile
         val call = p.callMe.ifBlank { p.name.ifBlank { "বন্ধু" } }
@@ -123,6 +138,8 @@ object Alarms {
             "focus" -> if (r.title.contains("বিরতি")) "$call, বিরতি শেষ! চলো আবার পড়তে বসি।"
                        else "দারুণ $call! পড়ার সময় শেষ। এবার একটু বিরতি নাও, পানি খাও।"
             "morning" -> "শুভ সকাল $call!"
+            "water" -> "$call, এক গ্লাস পানি খেয়ে নাও তো!"
+            "birthday" -> "$call, ${r.title}! শুভেচ্ছা জানাতে ভুলো না।"
             "alarm" -> if (r.title.isBlank() || r.title == "অ্যালার্ম")
                 "$call, ওঠো ওঠো! ${BanglaTime.clock(BanglaTime.fromMillis(r.at))} বেজে গেছে।" else "$call, ${r.title}! সময় হয়ে গেছে।"
             else -> "$call, মনে আছে? ${r.title}। সময় হয়ে গেছে!"
@@ -141,7 +158,7 @@ object Alarms {
         val loud = r.kind == "alarm" || r.kind == "remind"
         val title = when (r.kind) {
             "alarm" -> "মিউ · অ্যালার্ম"; "prayer" -> "${r.title}-এর নামাজের সময়"; "focus" -> "টাইমার শেষ"
-            "morning" -> "শুভ সকাল"; else -> "মিউ মনে করিয়ে দিচ্ছে"
+            "morning" -> "শুভ সকাল"; "water" -> "পানি খাওয়ার সময়"; "birthday" -> "জন্মদিন"; else -> "মিউ মনে করিয়ে দিচ্ছে"
         }
         val n = NotificationCompat.Builder(ctx, if (loud) CH_ALARM else CH_SOFT)
             .setSmallIcon(R.drawable.ic_stat_miu)
@@ -150,8 +167,8 @@ object Alarms {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setFullScreenIntent(fpi, true)
             .setContentIntent(fpi)
+            .apply { if (r.kind != "water") setFullScreenIntent(fpi, true) }
             .addAction(0, "বন্ধ করো", stop)
             .setAutoCancel(true)
             .build()

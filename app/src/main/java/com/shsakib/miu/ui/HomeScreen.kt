@@ -34,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -83,8 +85,10 @@ fun HomeScreen(app: MiuApp, ui: UiActions) {
 
         // Hero: Miu
         Glass(Modifier.fillMaxWidth().padding(top = 16.dp), radius = 30.dp, padding = 0.dp,
-            brush = Brush.verticalGradient(listOf(Color(0xFF16224A), Color(0xFF0E1533))), onClick = { ui.askMic() }) {
-            Box(Modifier.fillMaxWidth().height(250.dp)) {
+            brush = Brush.verticalGradient(listOf(Color(0xFF16224A), Color(0xFF0E1533)))) {
+            Box(Modifier.fillMaxWidth().height(250.dp).pointerInput(Unit) {
+                detectTapGestures(onTap = { ui.askMic() }, onLongPress = { app.miu.pet() })
+            }) {
                 CatView(feel, act, level, Modifier.fillMaxSize().padding(top = 8.dp))
                 Box(Modifier.align(Alignment.TopStart).padding(14.dp).clip(RoundedCornerShape(50)).background(Color(0x33000000)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                     Text(

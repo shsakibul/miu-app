@@ -21,7 +21,7 @@ data class Profile(
 @Serializable data class Note(val id: Long, val text: String, val at: Long)
 @Serializable data class TaskItem(val id: Long, val text: String, val done: Boolean = false, val at: Long = 0)
 
-/** kind: remind | alarm | focus | morning | prayer.  repeat: none | daily | weekly */
+/** kind: remind | alarm | focus | morning | prayer | water | birthday.  repeat: none | daily | weekly | yearly */
 @Serializable
 data class Reminder(
     val id: Long,
@@ -36,6 +36,7 @@ data class Reminder(
 @Serializable data class ChatMsg(val id: Long, val role: String, val text: String, val at: Long)
 @Serializable data class Habit(val id: Long, val name: String, val icon: String = "star", val days: List<String> = emptyList())
 @Serializable data class Countdown(val id: Long, val title: String, val day: Long)
+@Serializable data class Expense(val id: Long, val amount: Int, val what: String, val at: Long)
 
 @Serializable
 data class Focus(
@@ -66,6 +67,7 @@ data class Settings(
     val lon: Double = 90.4125,
     val city: String = "ঢাকা",
     val onboarded: Boolean = false,
+    val waterEnabled: Boolean = false,
 )
 
 @Serializable
@@ -78,6 +80,7 @@ data class Db(
     val chats: List<ChatMsg> = emptyList(),
     val habits: List<Habit> = emptyList(),
     val countdowns: List<Countdown> = emptyList(),
+    val expenses: List<Expense> = emptyList(),
     val focus: Focus = Focus(),
     val settings: Settings = Settings(),
 )
@@ -164,6 +167,9 @@ class Store(private val ctx: Context) {
 
     fun addCountdown(title: String, day: Long) = update { it.copy(countdowns = it.countdowns + Countdown(newId(), title, day)) }
     fun removeCountdown(id: Long) = update { d -> d.copy(countdowns = d.countdowns.filter { it.id != id }) }
+
+    fun addExpense(amount: Int, what: String) = update { it.copy(expenses = (it.expenses + Expense(newId(), amount, what, now())).takeLast(2000)) }
+    fun removeExpense(id: Long) = update { d -> d.copy(expenses = d.expenses.filter { it.id != id }) }
 
     fun setFocus(f: Focus) = update { it.copy(focus = f) }
     fun setProfile(p: Profile) = update { it.copy(profile = p) }

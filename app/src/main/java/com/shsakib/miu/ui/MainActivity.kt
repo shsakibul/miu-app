@@ -86,6 +86,15 @@ class MainActivity : ComponentActivity() {
             toast("ব্যাকআপ সেভ হলো ✓")
         }.onFailure { toast("সেভ করা গেল না") }
     }
+    private val contactsPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) toast("অনুমতি পেয়েছি, এবার আবার বলো ✓")
+    }
+    private val imagePicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            val b64 = runCatching { encodeImage(uri) }.getOrNull()
+            if (b64 == null) toast("ছবিটা খোলা গেল না") else { tab.intValue = 1; showMe.value = false; app.miu.sendImage(b64) }
+        }
+    }
     private val importer = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val ok = runCatching { contentResolver.openInputStream(uri)!!.use { it.bufferedReader().readText() } }.getOrNull()?.let { app.store.importJson(it) } ?: false
@@ -111,6 +120,8 @@ class MainActivity : ComponentActivity() {
             import = { importer.launch(arrayOf("application/json", "*/*")) },
             openMe = { showMe.value = true },
             goTab = { tab.intValue = it; showMe.value = false },
+            pickImage = { imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            askContacts = { contactsPerm.launch(Manifest.permission.READ_CONTACTS) },
         )
     }
 
@@ -158,12 +169,16 @@ class MainActivity : ComponentActivity() {
         var t by tab
         var me by showMe
         BackHandler(enabled = me || t != 0) { if (me) me = false else t = 0 }
+        val need by app.miu.needPermission.collectAsState()
+        androidx.compose.runtime.LaunchedEffect(need) {
+            if (need == Manifest.permission.READ_CONTACTS) { app.miu.needPermission.value = null; contactsPerm.launch(Manifest.permission.READ_CONTACTS) }
+        }
         Box(Modifier.fillMaxSize().background(C.bgBrush)) {
             Box(Modifier.fillMaxSize().statusBarsPadding()) {
                 if (me) MeScreen(app, actions, onBack = { me = false })
                 else when (t) {
                     0 -> HomeScreen(app, actions)
-                    1 -> ChatScreen(app)
+                    1 -> ChatScreen(app, actions)
                     2 -> TasksScreen(app)
                     else -> HabitsScreen(app)
                 }
@@ -243,6 +258,22 @@ class MainActivity : ComponentActivity() {
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
+    /** Shrinks a photo to ~1280px JPEG and returns it as base64 for Gemini. */
+    private fun encodeImage(uri: Uri): String {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
+        val bmp = contentResolver.openInputStream(uri)!!.use {
+            android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+        }!!
+        val scale = 1280f / maxOf(bmp.width, bmp.height)
+        val out = if (scale < 1f) android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true) else bmp
+        val bos = java.io.ByteArrayOutputStream()
+        out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bos)
+        return android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP)
+    }
+
     companion object { const val ACTION_LISTEN = "com.shsakib.miu.LISTEN" }
 }
 
@@ -256,6 +287,8 @@ class UiActions(
     val import: () -> Unit,
     val openMe: () -> Unit,
     val goTab: (Int) -> Unit,
+    val pickImage: () -> Unit = {},
+    val askContacts: () -> Unit = {},
 )
 
 @Composable

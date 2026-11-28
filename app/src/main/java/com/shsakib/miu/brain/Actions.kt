@@ -14,13 +14,21 @@ sealed interface Action {
     data class Focus(val minutes: Int) : Action
     data class Remember(val text: String) : Action
     data class Search(val query: String) : Action
+    data class Open(val app: String) : Action
+    data class Call(val who: String) : Action
+    data class WhatsApp(val who: String, val text: String) : Action
+    data class Play(val query: String) : Action
+    data class Torch(val on: Boolean) : Action
+    data class Volume(val how: String) : Action
+    data class Expense(val amount: Int, val what: String) : Action
+    data class Birthday(val who: String, val whenText: String) : Action
 }
 
 enum class Feel { NORMAL, HAPPY, LOVE, SAD, ANGRY, SURPRISED, SHY, SLEEPY }
 
 object Actions {
     private val TAG = Regex(
-        "\\[\\[\\s*(REMIND|ALARM|NOTE|TASK|DONE|HABIT|COUNTDOWN|FOCUS|REMEMBER|SEARCH)\\s*\\|([^\\]\\n]*)(?:\\]\\]|$)",
+        "\\[\\[\\s*(REMIND|ALARM|NOTE|TASK|DONE|HABIT|COUNTDOWN|FOCUS|REMEMBER|SEARCH|OPEN|CALL|WHATSAPP|PLAY|TORCH|VOLUME|EXPENSE|BIRTHDAY)\\s*\\|([^\\]\\n]*)(?:\\]\\]|$)",
         setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
     )
     private val FEEL = Regex("^\\s*\\[\\s*(happy|love|sad|angry|surprised|shy|sleepy|normal)\\s*\\]\\s*", RegexOption.IGNORE_CASE)
@@ -40,6 +48,14 @@ object Actions {
             "FOCUS" -> Action.Focus(Bn.ascii(a0).filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, 180) ?: 25)
             "REMEMBER" -> a0.takeIf { it.isNotBlank() }?.let { Action.Remember(it) }
             "SEARCH" -> a0.takeIf { it.isNotBlank() }?.let { Action.Search(it) }
+            "OPEN" -> a0.takeIf { it.isNotBlank() }?.let { Action.Open(it) }
+            "CALL" -> a0.takeIf { it.isNotBlank() }?.let { Action.Call(it) }
+            "WHATSAPP" -> a0.takeIf { it.isNotBlank() }?.let { Action.WhatsApp(it, args.drop(1).joinToString("|")) }
+            "PLAY" -> a0.takeIf { it.isNotBlank() }?.let { Action.Play(it) }
+            "TORCH" -> Action.Torch(!Regex("off|বন্ধ|নিভ", RegexOption.IGNORE_CASE).containsMatchIn(a0))
+            "VOLUME" -> Action.Volume(a0)
+            "EXPENSE" -> Bn.ascii(a0).filter { it.isDigit() }.take(7).toIntOrNull()?.let { Action.Expense(it, a1.ifBlank { "খরচ" }) }
+            "BIRTHDAY" -> a0.takeIf { it.isNotBlank() }?.let { Action.Birthday(it, a1) }
             else -> null
         }
     }.toList()
@@ -87,6 +103,12 @@ object Rules {
             val s = db.settings
             val (name, at) = Prayer.next(s.lat, s.lon, now)
             return "${s.city}-এ আজকের নামাজের সময়: ${Prayer.todayLine(s.lat, s.lon)}। পরের নামাজ $name, ${BanglaTime.clock(at)}-এ।"
+        }
+        if (has(t, "খরচ") && has(t, "কত", "হিসাব", "মোট") && !Regex("[0-9]").containsMatchIn(t)) {
+            val now0 = java.time.LocalDate.now()
+            val month = db.expenses.filter { BanglaTime.fromMillis(it.at).toLocalDate().let { d -> d.year == now0.year && d.monthValue == now0.monthValue } }
+            val today = month.filter { BanglaTime.fromMillis(it.at).toLocalDate() == now0 }
+            return "আজ খরচ ${Bn.bn(today.sumOf { it.amount })} টাকা, আর এই মাসে মোট ${Bn.bn(month.sumOf { it.amount })} টাকা।"
         }
         val ask = has(t, "কী কী", "কি কি", "বলো", "শোনাও", "দেখাও", "কয়টা", "আছে")
         val adding = has(t, "যোগ", "লিখে", "রাখো", "রাখ", "নতুন", "মনে করিয়ে")

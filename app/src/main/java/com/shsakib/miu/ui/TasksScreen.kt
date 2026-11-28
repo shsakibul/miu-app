@@ -64,7 +64,7 @@ fun TasksScreen(app: MiuApp) {
             Text("কাজ ও মনে রাখা", color = C.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(12.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("রিমাইন্ডার", "কাজ", "নোট", "কাউন্টডাউন").forEachIndexed { i, s -> Pill(s, seg == i) { seg = i } }
+                listOf("রিমাইন্ডার", "কাজ", "নোট", "কাউন্টডাউন", "খরচ").forEachIndexed { i, s -> Pill(s, seg == i) { seg = i } }
             }
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -117,6 +117,28 @@ fun TasksScreen(app: MiuApp) {
                     item { AddBox("নতুন নোট…") { app.store.addNote(it) } }
                     if (db.notes.isEmpty()) item { Empty("কোনো নোট নেই। মিউকে বলো: “লিখে রাখো, রবিবার গণিত পরীক্ষা”") }
                     items(db.notes.asReversed(), key = { it.id }) { n -> Row2(MiuIcons.action("note"), n.text, BanglaTime.say(n.at)) { app.store.removeNote(n.id) } }
+                }
+                4 -> {
+                    item {
+                        AddBox("যেমন: ৫০ রিকশা ভাড়া") { s ->
+                            val amount = Bn.ascii(s).filter { it.isDigit() }.take(7).toIntOrNull()
+                            if (amount == null) Toast.makeText(ctx, "টাকার পরিমাণ লেখো, যেমন “৫০ রিকশা ভাড়া”", Toast.LENGTH_LONG).show()
+                            else app.store.addExpense(amount, Bn.ascii(s).replace(Regex("[0-9]+|টাকা|tk", RegexOption.IGNORE_CASE), "").trim().ifBlank { "খরচ" })
+                        }
+                    }
+                    val today0 = LocalDate.now()
+                    val month = db.expenses.filter { BanglaTime.fromMillis(it.at).toLocalDate().let { d -> d.year == today0.year && d.monthValue == today0.monthValue } }
+                    item {
+                        Glass(Modifier.fillMaxWidth()) {
+                            Label("এই মাসের খরচ", C.coral)
+                            Text("৳ ${Bn.bn(month.sumOf { it.amount })}", color = C.text, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                            Text("আজ ৳ ${Bn.bn(month.filter { BanglaTime.fromMillis(it.at).toLocalDate() == today0 }.sumOf { it.amount })}", color = C.soft, fontSize = 13.sp)
+                        }
+                    }
+                    if (db.expenses.isEmpty()) item { Empty("মিউকে বলো: “আজ রিকশায় ৫০ টাকা গেল” — হিসাব রেখে দেবে।") }
+                    items(db.expenses.asReversed().take(100), key = { it.id }) { e ->
+                        Row2(MiuIcons.action("money"), "৳ ${Bn.bn(e.amount)} · ${e.what}", BanglaTime.say(e.at)) { app.store.removeExpense(e.id) }
+                    }
                 }
                 else -> {
                     item {
