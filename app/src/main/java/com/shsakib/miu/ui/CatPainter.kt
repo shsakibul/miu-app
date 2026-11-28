@@ -37,14 +37,14 @@ class CatPainter {
     private val r = RectF()
 
     fun draw(c: Canvas, w: Float, h: Float, feel: Feel, act: Act, t: Float, level: Float, body: Boolean = true, glow: Boolean = true) {
-        val boxH = if (body) 100f else 68f
+        val boxH = if (body) 100f else 64f
         val s = min(w / 100f, h / boxH)
         c.save()
         c.translate((w - 100f * s) / 2f, (h - boxH * s) / 2f)
         c.scale(s, s)
 
         if (glow) {
-            c.save(); c.translate(0f, if (body) 0f else -14f)
+            c.save(); c.translate(0f, if (body) 0f else -16f)
             p.reset(); p.isAntiAlias = true; p.shader = glowShader
             c.drawCircle(50f, 50f, 50f, p)
             c.restore()
@@ -79,7 +79,7 @@ class CatPainter {
 
         // ---- head ----
         c.save()
-        if (!body) c.translate(0f, -14f)
+        if (!body) c.translate(0f, -3f)
         val talking = act == Act.TALKING
         val amp = if (talking) 0.35f + 0.65f * abs(sin(t * 13f) * sin(t * 5.3f)) else 0f
         val bob = breathe * 0.6f + (if (talking) amp * 1.1f + sin(t * 3.1f) * 0.6f else 0f)
@@ -288,7 +288,7 @@ class CatPainter {
     }
 
     private fun drawExtras(c: Canvas, feel: Feel, act: Act, t: Float, level: Float, body: Boolean) {
-        val dy = if (body) 0f else -14f
+        val dy = if (body) 0f else -3f
         when {
             act == Act.THINKING -> for (i in 0..2) {
                 val a = (((t * 2.2f) - i) % 3f).let { if (it < 0) it + 3 else it }.let { if (it < 1f) it else 0.25f }

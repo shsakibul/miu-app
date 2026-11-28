@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/fonts
           curl -sfL -o app/src/main/assets/fonts/NotoSansBengali.ttf "https://github.com/google/fonts/raw/main/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" || rm -f app/src/main/assets/fonts/NotoSansBengali.ttf
-          ls -la app/src/main/assets/fonts
+          echo "::notice title=font::$(ls -la app/src/main/assets/fonts | tail -n +2 | tr "\n" " ")"
 
       - name: Test & build
         run: |
