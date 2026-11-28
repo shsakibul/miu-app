@@ -1,0 +1,112 @@
+package com.shsakib.miu.brain
+
+import com.shsakib.miu.data.Db
+import java.time.LocalDateTime
+
+sealed interface Action {
+    data class Remind(val title: String, val whenText: String) : Action
+    data class Alarm(val whenText: String) : Action
+    data class Note(val text: String) : Action
+    data class Task(val text: String) : Action
+    data class Done(val text: String) : Action
+    data class Remember(val text: String) : Action
+    data class Search(val query: String) : Action
+}
+
+object Actions {
+    private val TAG = Regex("\\[\\[\\s*(REMIND|ALARM|NOTE|TASK|DONE|REMEMBER|SEARCH)\\s*\\|([^\\]\\n]*)(?:\\]\\]|$)", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+
+    fun parse(full: String): List<Action> = TAG.findAll(full).mapNotNull { m ->
+        val args = m.groupValues[2].split('|').map { it.trim() }
+        val a0 = args.getOrElse(0) { "" }
+        val a1 = args.getOrElse(1) { "" }
+        when (m.groupValues[1].uppercase()) {
+            "REMIND" -> Action.Remind(a0, a1)
+            "ALARM" -> Action.Alarm(a0)
+            "NOTE" -> a0.takeIf { it.isNotBlank() }?.let { Action.Note(it) }
+            "TASK" -> a0.takeIf { it.isNotBlank() }?.let { Action.Task(it) }
+            "DONE" -> Action.Done(a0)
+            "REMEMBER" -> a0.takeIf { it.isNotBlank() }?.let { Action.Remember(it) }
+            "SEARCH" -> a0.takeIf { it.isNotBlank() }?.let { Action.Search(it) }
+            else -> null
+        }
+    }.toList()
+
+    /** Text that is shown and spoken: everything before the first command. */
+    fun visible(full: String): String {
+        var s = full
+        val i = s.indexOf("[[")
+        if (i >= 0) s = s.substring(0, i)
+        s = s.trimEnd('[', ' ', '\n')
+        return s.replace("**", "").replace(Regex("(?m)^\\s*(Miu|মিউ)\\s*:\\s*"), "")
+    }
+}
+
+/** Fast, exact answers and a no-AI fallback for the most important jobs. */
+object Rules {
+    private fun has(t: String, vararg words: String) = words.any { t.contains(Bn.nukta(it)) }
+
+    private val REMIND_WORDS = arrayOf("মনে করিয়ে", "মনে করাবে", "মনে করাইও", "মনে করাবি", "মনে করিয়ো", "রিমাইন্ডার", "remind")
+    private val ALARM_WORDS = arrayOf("অ্যালার্ম", "এলার্ম", "অ্যালার্ম", "alarm", "ডেকে দিও", "ডেকে দিবে", "ডেকে দেবে", "ডেকে তুলো", "জাগিয়ে")
+
+    fun instant(text: String, db: Db, now: LocalDateTime): String? {
+        val t = Bn.norm(text)
+        if (has(t, "কয়টা বাজে", "কটা বাজে", "কয়টা বাজছে", "সময় কত", "টাইম কত")) {
+            return "এখন ${BanglaTime.periodWord(now.hour)} ${BanglaTime.clock(now)} বাজে।"
+        }
+        if (has(t, "কত তারিখ", "তারিখ কত", "কী বার", "কি বার", "কোন বার")) {
+            return "আজ ${BanglaTime.nowLine(now).substringBeforeLast(",")}।"
+        }
+        val ask = has(t, "কী কী", "কি কি", "বলো", "শোনাও", "দেখাও", "কয়টা", "আছে")
+        val adding = has(t, "যোগ", "লিখে", "রাখো", "রাখ", "নতুন")
+        if (ask && !adding && has(t, "নোট")) {
+            val n = db.notes.takeLast(5)
+            return if (n.isEmpty()) "এখনো কোনো নোট নেই।" else "তোমার নোটগুলো: " + n.joinToString("। ") { it.text } + "।"
+        }
+        if (ask && !adding && has(t, "কাজের তালিকা", "কী কী কাজ", "কি কি কাজ", "টাস্ক")) {
+            val k = db.tasks.filter { !it.done }
+            return if (k.isEmpty()) "তালিকায় কোনো কাজ বাকি নেই, দারুণ!" else "বাকি কাজ ${Bn.bn(k.size)}টা: " + k.joinToString("। ") { it.text } + "।"
+        }
+        if (ask && !adding && has(t, "রিমাইন্ডার", "কী কী মনে করাবে", "কি কি মনে করাবে", "অ্যালার্ম কয়টা")) {
+            val r = db.reminders.filter { !it.done && it.at > System.currentTimeMillis() }.sortedBy { it.at }
+            return if (r.isEmpty()) "এখন কোনো রিমাইন্ডার সেট করা নেই।" else r.take(5).joinToString("। ") { "${BanglaTime.say(it.at)} — ${it.title}" } + "।"
+        }
+        return null
+    }
+
+    /** Used when the AI isn't loaded, or as a safety net when it forgot the command. */
+    fun detect(text: String, now: LocalDateTime, strict: Boolean): Action? {
+        val t = Bn.norm(text)
+        val time = BanglaTime.parse(text, now)
+        if (has(t, *ALARM_WORDS) && time != null) return Action.Alarm(text)
+        if (has(t, *REMIND_WORDS)) return if (time != null || !strict) Action.Remind(title(text), text) else null
+        if (strict) return null
+        if (has(t, "লিখে রাখ", "নোট কর", "নোট রাখ", "নোটে")) return Action.Note(strip(text, "লিখে রাখো", "লিখে রাখ", "নোট করো", "নোট কর", "নোট রাখো", "নোটে", "প্লিজ", "একটু"))
+        if (has(t, "কাজের তালিকায়", "টাস্কে", "তালিকায় যোগ")) return Action.Task(strip(text, "কাজের তালিকায়", "টাস্কে", "তালিকায়", "যোগ করো", "যোগ কর", "রাখো", "প্লিজ"))
+        Regex(Bn.nukta("আমার নাম\\s+([^\\s,।]+)")).find(Bn.nukta(text))?.let { return Action.Remember("নাম: ${it.groupValues[1]}") }
+        return null
+    }
+
+    private fun strip(text: String, vararg words: String): String {
+        var s = Bn.nukta(text)
+        words.forEach { s = s.replace(Bn.nukta(it), " ") }
+        return s.replace(Regex("[,।]+\\s*$"), "").replace(Regex("\\s+"), " ").trim().ifBlank { text }
+    }
+
+    /** Rough title from a sentence like "কাল সকাল ১০টায় স্কুল, মনে করিয়ে দিও". */
+    fun title(text: String): String {
+        var s = Bn.nukta(text)
+        val drop = listOf(
+            "(সাড়ে|সারে|পৌনে|সোয়া)?\\s*[০-৯\\d]{1,2}\\s*(টায়|টার|টাতে|টা|টে)(\\s*[০-৯\\d]{1,2}\\s*মিনিট)?",
+            "[০-৯\\d]{1,2}\\s*[:.]\\s*[০-৯\\d]{2}",
+            "[০-৯\\d]+\\s*(মিনিট|ঘণ্টা|ঘন্টা|দিন)\\s*(পরে|পর|বাদে)?",
+            "আগামীকাল|কালকে|পরশু|আজকে|আজ|(?<![\\u0980-\\u09FF])কাল",
+            "ভোর(ে)?|সকাল(ে)?|দুপুর(ে)?|বিকাল(ে)?|বিকেল(ে)?|সন্ধ্যা(য়)?|রাত(ে)?",
+            "মনে করিয়ে দিও|মনে করিয়ে দিবে|মনে করিয়ে দেবে|মনে করিয়ে দিস|মনে করিয়ো|মনে করাবে|মনে করিয়ে|রিমাইন্ডার( দাও| সেট করো)?",
+            "আমাকে|প্লিজ|একটু|তো|যে|দিও|সেট করো|সেট কর",
+        )
+        drop.forEach { s = s.replace(Regex(Bn.nukta(it)), " ") }
+        s = s.replace(Regex("[,।!?]+"), " ").replace(Regex("\\s+"), " ").trim()
+        return s.ifBlank { "রিমাইন্ডার" }
+    }
+}
