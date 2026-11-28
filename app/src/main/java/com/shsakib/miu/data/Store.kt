@@ -34,7 +34,7 @@ data class Reminder(
 )
 
 @Serializable data class ChatMsg(val id: Long, val role: String, val text: String, val at: Long)
-@Serializable data class Habit(val id: Long, val name: String, val icon: String = "⭐", val days: List<String> = emptyList())
+@Serializable data class Habit(val id: Long, val name: String, val icon: String = "star", val days: List<String> = emptyList())
 @Serializable data class Countdown(val id: Long, val title: String, val day: Long)
 
 @Serializable
@@ -151,7 +151,7 @@ class Store(private val ctx: Context) {
     }
     fun removeFact(id: Long) = update { d -> d.copy(facts = d.facts.filter { it.id != id }) }
 
-    fun addHabit(name: String, icon: String = "⭐") = update { it.copy(habits = it.habits + Habit(newId(), name, icon)) }
+    fun addHabit(name: String, icon: String = "star") = update { it.copy(habits = it.habits + Habit(newId(), name, icon)) }
     fun removeHabit(id: Long) = update { d -> d.copy(habits = d.habits.filter { it.id != id }) }
     fun toggleHabitToday(id: Long, forceDone: Boolean = false) = update { d ->
         val today = LocalDate.now().toString()

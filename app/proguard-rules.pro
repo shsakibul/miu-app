@@ -1,0 +1,6 @@
+-keepattributes *Annotation*, InnerClasses, Signature
+-keep,includedescriptorclasses class com.shsakib.miu.**$$serializer { *; }
+-keepclassmembers class com.shsakib.miu.** { *** Companion; }
+-keepclasseswithmembers class com.shsakib.miu.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.shsakib.miu.data.** { *; }
+-dontwarn org.slf4j.**

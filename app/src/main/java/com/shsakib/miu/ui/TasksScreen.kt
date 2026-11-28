@@ -86,7 +86,7 @@ fun TasksScreen(app: MiuApp) {
                     if (up.isEmpty()) item { Empty("এখন কোনো রিমাইন্ডার নেই। মিউকে বলো: “কাল সকাল ৭টায় ডেকে দিও”") }
                     items(up, key = { it.id }) { r ->
                         Row2(
-                            icon = if (r.alarm) "⏰" else "🔔",
+                            icon = if (r.alarm) MiuIcons.action("alarm") else MiuIcons.action("remind"),
                             title = r.title,
                             sub = BanglaTime.say(r.at) + when (r.repeat) { "daily" -> " · প্রতিদিন"; "weekly" -> " · প্রতি সপ্তাহে"; else -> "" },
                             onDelete = { Alarms.remove(ctx, r.id) },
@@ -116,7 +116,7 @@ fun TasksScreen(app: MiuApp) {
                 2 -> {
                     item { AddBox("নতুন নোট…") { app.store.addNote(it) } }
                     if (db.notes.isEmpty()) item { Empty("কোনো নোট নেই। মিউকে বলো: “লিখে রাখো, রবিবার গণিত পরীক্ষা”") }
-                    items(db.notes.asReversed(), key = { it.id }) { n -> Row2("📝", n.text, BanglaTime.say(n.at)) { app.store.removeNote(n.id) } }
+                    items(db.notes.asReversed(), key = { it.id }) { n -> Row2(MiuIcons.action("note"), n.text, BanglaTime.say(n.at)) { app.store.removeNote(n.id) } }
                 }
                 else -> {
                     item {
@@ -131,7 +131,7 @@ fun TasksScreen(app: MiuApp) {
                     if (cds.isEmpty()) item { Empty("পরীক্ষা বা বিশেষ দিনের কাউন্টডাউন রাখো।") }
                     items(cds, key = { it.id }) { c ->
                         val d = (c.day - today).toInt()
-                        Row2("⏳", c.title, if (d > 0) "আর ${Bn.bn(d)} দিন বাকি" else if (d == 0) "আজই!" else "শেষ হয়ে গেছে") { app.store.removeCountdown(c.id) }
+                        Row2(MiuIcons.action("countdown"), c.title, if (d > 0) "আর ${Bn.bn(d)} দিন বাকি" else if (d == 0) "আজই!" else "শেষ হয়ে গেছে") { app.store.removeCountdown(c.id) }
                     }
                 }
             }
@@ -153,10 +153,10 @@ fun AddBox(hint: String, onAdd: (String) -> Unit) {
 }
 
 @Composable
-fun Row2(icon: String, title: String, sub: String, onDelete: () -> Unit) {
+fun Row2(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, onDelete: () -> Unit) {
     Glass(Modifier.fillMaxWidth(), padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(C.card), contentAlignment = Alignment.Center) { Text(icon, fontSize = 20.sp) }
+            IconTile(icon, C.cyan, 40.dp, 20.dp, 12.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)

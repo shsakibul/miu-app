@@ -66,8 +66,8 @@ object Weather {
     }
 
     fun icon(c: Int) = when (c) {
-        0 -> "☀️"; 1, 2 -> "⛅"; 3 -> "☁️"; 45, 48 -> "🌫️"
-        in 51..67, in 80..82 -> "🌧️"; in 95..99 -> "⛈️"; else -> "🌤️"
+        0 -> "sun"; 1, 2 -> "partly"; 3, 45, 48 -> "cloud"
+        in 51..67, in 80..82 -> "rain"; in 95..99 -> "storm"; else -> "partly"
     }
 }
 

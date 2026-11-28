@@ -54,6 +54,7 @@ class WakeService : Service() {
     private var sr: SpeechRecognizer? = null
     private var holding = false
     private var backoffUntil = 0L
+    private var woke = false
     private var overlay: Overlay? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -67,7 +68,7 @@ class WakeService : Service() {
         val stop = PendingIntent.getService(this, 12, Intent(this, WakeService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         val n: Notification = NotificationCompat.Builder(this, CH)
             .setSmallIcon(R.drawable.ic_stat_miu)
-            .setContentTitle("মিউ শুনছে 🐱")
+            .setContentTitle("মিউ শুনছে")
             .setContentText("“শোনো মিউ” বললেই চলে আসবে")
             .setOngoing(true).setContentIntent(open)
             .addAction(0, "বন্ধ করো", stop)
@@ -126,9 +127,17 @@ class WakeService : Service() {
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
-            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onPartialResults(partialResults: Bundle?) {
+                val txt = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                if (!woke && isWake(txt)) {
+                    woke = true
+                    MiuApp.get(this@WakeService).miu.lastReply.value = ""
+                    overlay?.show(); overlay?.listeningNow()
+                }
+            }
             override fun onError(error: Int) {
                 if (sr === rec) releaseMic()
+                if (woke) { woke = false; scope.launch { onWake("") }; return }
                 backoffUntil = System.currentTimeMillis() + when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 150L
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 1500L
@@ -141,14 +150,17 @@ class WakeService : Service() {
                 val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                 if (sr === rec) releaseMic()
                 val hit = list.firstOrNull { isWake(it) }
+                val wasWoke = woke
+                woke = false
                 if (hit != null) scope.launch { onWake(stripWake(hit)) }
+                else if (wasWoke) scope.launch { onWake("") }
             }
         })
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         }
         runCatching { rec.startListening(i) }.onFailure { releaseMic(); backoffUntil = System.currentTimeMillis() + 3000 }
     }
@@ -158,7 +170,7 @@ class WakeService : Service() {
         holding = true
         releaseMic()
         app.miu.lastReply.value = ""
-        overlay?.show()
+        overlay?.show(); overlay?.listeningNow()
         try {
             if (rest.split(' ').count { it.isNotBlank() } >= 2) {
                 app.miu.send(rest, viaVoice = true)
@@ -234,10 +246,10 @@ class Overlay(private val ctx: Context) {
         if (root != null) return
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(ctx)) return
         val app = MiuApp.get(ctx)
-        val c = CatSurface(ctx).apply { body = true }
+        val c = CatSurface(ctx).apply { body = false }
         val b = TextView(ctx).apply {
             setTextColor(0xFFF2F5FF.toInt()); textSize = 15f; maxWidth = dp(260)
-            typeface = runCatching { android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/HindSiliguri-Medium.ttf") }.getOrNull()
+            typeface = runCatching { android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/NotoSansBengali.ttf") }.getOrNull()
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(0xEE121933.toInt()); setStroke(dp(1), 0x336FF3FF) }
             visibility = View.GONE
@@ -246,7 +258,7 @@ class Overlay(private val ctx: Context) {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.END
             addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(c, LinearLayout.LayoutParams(dp(150), dp(150)))
+            addView(c, LinearLayout.LayoutParams(dp(150), dp(108)))
         }
         c.setOnClickListener { app.miu.listen() }
         c.setOnLongClickListener { hide(); true }
@@ -287,6 +299,12 @@ class Overlay(private val ctx: Context) {
                 bubble?.visibility = if (text.isBlank()) View.GONE else View.VISIBLE
             }
         }
+    }
+
+    /** Shown the instant the wake word is heard, before Miu's own ears take over. */
+    fun listeningNow() {
+        cat?.act = Act.LISTENING; cat?.feel = Feel.HAPPY
+        bubble?.text = "হ্যাঁ, বলো…"; bubble?.visibility = View.VISIBLE
     }
 
     fun hideSoon() {

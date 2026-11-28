@@ -20,6 +20,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -126,7 +130,8 @@ fun HomeScreen(app: MiuApp, ui: UiActions) {
                 else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${Bn.bn(w.temp)}°", color = C.text, fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                        Text(" ${w.emoji}", fontSize = 24.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Icon(MiuIcons.weather(w.code), null, tint = if (w.code == 0) Color(0xFFFFD36B) else C.cyan, modifier = Modifier.size(28.dp))
                     }
                     Text(w.text + if (w.rain >= 30) " · বৃষ্টি ${Bn.bn(w.rain)}%" else "", color = C.soft, fontSize = 12.sp, maxLines = 1)
                 }
@@ -148,7 +153,7 @@ fun HomeScreen(app: MiuApp, ui: UiActions) {
                     }
                     Spacer(Modifier.width(10.dp))
                     Column {
-                        Text("🔥 ${Bn.bn(best)}", color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.LocalFireDepartment, null, tint = C.coral, modifier = Modifier.size(20.dp)); Text(Bn.bn(best), color = C.text, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
                         Text("দিনের ধারা", color = C.soft, fontSize = 12.sp)
                     }
                 }
@@ -176,7 +181,7 @@ fun HomeScreen(app: MiuApp, ui: UiActions) {
         val mins = java.time.Duration.between(now, pAt).toMinutes()
         Glass(Modifier.fillMaxWidth().padding(top = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("🕌", fontSize = 28.sp)
+                IconTile(MiuIcons.mosque, C.cyan, 46.dp, 24.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Label("পরের নামাজ")
@@ -194,7 +199,7 @@ fun HomeScreen(app: MiuApp, ui: UiActions) {
             cds.take(3).forEach { cd ->
                 Glass(Modifier.fillMaxWidth().padding(bottom = 10.dp), padding = 14.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("⏳", fontSize = 22.sp); Spacer(Modifier.width(10.dp))
+                        IconTile(Icons.Rounded.HourglassTop, C.coral, 38.dp, 20.dp); Spacer(Modifier.width(10.dp))
                         Text(cd.title, color = C.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
                         val d = (cd.day - today).toInt()
                         Text(if (d == 0) "আজই!" else "আর ${Bn.bn(d)} দিন", color = C.coral, fontWeight = FontWeight.Bold)

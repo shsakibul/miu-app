@@ -82,10 +82,11 @@ class CatPainter {
         if (!body) c.translate(0f, -14f)
         val talking = act == Act.TALKING
         val amp = if (talking) 0.35f + 0.65f * abs(sin(t * 13f) * sin(t * 5.3f)) else 0f
-        val bob = breathe * 0.6f + (if (talking) amp * 0.7f else 0f)
+        val bob = breathe * 0.6f + (if (talking) amp * 1.1f + sin(t * 3.1f) * 0.6f else 0f)
         val tilt = when (act) {
             Act.LISTENING -> 6f + sin(t * 1.4f) * 1.5f
             Act.THINKING -> -5f
+            Act.TALKING -> sin(t * 2.4f) * 5f + sin(t * 6.1f) * 1.2f
             else -> if (feel == Feel.SAD) -3f else sin(t * 0.6f) * 1.5f
         }
         c.translate(0f, bob)
@@ -165,7 +166,7 @@ class CatPainter {
             feel == Feel.SURPRISED -> -5f to -2f
             else -> 0f to 0f
         }
-        val twitch = if (((t * 10).toInt() % 53) < 2) 3f else 0f
+        val twitch = if (((t * 10).toInt() % 53) < 2) 3f else if (act == Act.TALKING) sin(t * 4.2f) * 4f else 0f
         p.shader = headShader
         earPath(true, path)
         m.reset(); m.setRotate(-rot - twitch, 30f, 32f); m.postTranslate(0f, lift); path.transform(m)
@@ -199,7 +200,8 @@ class CatPainter {
         var ly = 0.45f * sin(t * 0.37f)
         when {
             act == Act.THINKING -> { lx = 0.6f; ly = -0.85f }
-            act == Act.LISTENING || act == Act.TALKING -> { lx *= 0.25f; ly *= 0.2f }
+            act == Act.LISTENING -> { lx *= 0.25f; ly *= 0.2f }
+            act == Act.TALKING -> { lx = sin(t * 1.9f) * 0.75f + sin(t * 5.3f) * 0.15f; ly = sin(t * 1.3f) * 0.3f }
             feel == Feel.SAD -> { ly = 0.7f; lx *= 0.3f }
             feel == Feel.SHY -> { lx = -0.7f; ly = 0.6f }
         }

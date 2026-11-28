@@ -185,27 +185,27 @@ class MiuController(private val app: MiuApp) {
                 if (at == null) { pendingRemind = "অ্যালার্ম" to true; say("কয়টায় ডেকে দেব?") }
                 else createReminder("অ্যালার্ম", at, true, rep)
             }
-            is Action.Note -> { store.addNote(a.text); act("📝 নোট: ${a.text}") }
-            is Action.Task -> { store.addTask(a.text); act("✅ কাজের তালিকায়: ${a.text}") }
+            is Action.Note -> { store.addNote(a.text); act("note::নোট: ${a.text}") }
+            is Action.Task -> { store.addTask(a.text); act("task::কাজের তালিকায়: ${a.text}") }
             is Action.Done -> {
                 val t = store.value.tasks.firstOrNull { !it.done && (it.text.contains(a.text) || a.text.contains(it.text)) }
-                if (t != null) { store.toggleTask(t.id); act("✔ শেষ: ${t.text}") }
+                if (t != null) { store.toggleTask(t.id); act("done::শেষ: ${t.text}") }
             }
             is Action.Habit -> {
                 val h = store.value.habits.firstOrNull { it.name.contains(a.name) || a.name.contains(it.name) }
-                if (h != null) { store.toggleHabitToday(h.id, forceDone = true); act("🔥 অভ্যাস: ${h.name} — আজ শেষ") }
-                else { store.addHabit(a.name); store.value.habits.lastOrNull()?.let { store.toggleHabitToday(it.id, true) }; act("🔥 নতুন অভ্যাস: ${a.name}") }
+                if (h != null) { store.toggleHabitToday(h.id, forceDone = true); act("habit::অভ্যাস: ${h.name} — আজ শেষ") }
+                else { store.addHabit(a.name); store.value.habits.lastOrNull()?.let { store.toggleHabitToday(it.id, true) }; act("habit::নতুন অভ্যাস: ${a.name}") }
             }
             is Action.Countdown -> {
                 val at = BanglaTime.parse(a.whenText, now) ?: BanglaTime.parse(userText, now)
                 if (at != null) {
                     store.addCountdown(a.title, at.toLocalDate().toEpochDay())
                     val days = at.toLocalDate().toEpochDay() - LocalDate.now().toEpochDay()
-                    act("⏳ কাউন্টডাউন: ${a.title} — আর ${com.shsakib.miu.brain.Bn.bn(days.toInt())} দিন")
+                    act("countdown::কাউন্টডাউন: ${a.title} — আর ${com.shsakib.miu.brain.Bn.bn(days.toInt())} দিন")
                 } else say("তারিখটা বলো তো, কবে?")
             }
-            is Action.Focus -> { Focuser.start(app, a.minutes); act("⏱️ পড়ার টাইমার: ${com.shsakib.miu.brain.Bn.bn(a.minutes)} মিনিট") }
-            is Action.Remember -> { store.addFact(a.text); act("💭 মনে রাখলাম: ${a.text}") }
+            is Action.Focus -> { Focuser.start(app, a.minutes); act("focus::পড়ার টাইমার: ${com.shsakib.miu.brain.Bn.bn(a.minutes)} মিনিট") }
+            is Action.Remember -> { store.addFact(a.text); act("memory::মনে রাখলাম: ${a.text}") }
             is Action.Search -> {
                 live.value = ""
                 val info = WebSearch.lookup(a.query)
@@ -224,7 +224,7 @@ class MiuController(private val app: MiuApp) {
         val r = store.addReminder(title, BanglaTime.toMillis(at), alarm, repeat = repeat)
         Alarms.schedule(app, r)
         val rep = when (repeat) { "daily" -> " (প্রতিদিন)"; "weekly" -> " (প্রতি সপ্তাহে)"; else -> "" }
-        act((if (alarm) "⏰ অ্যালার্ম: " else "🔔 রিমাইন্ডার: $title — ") + BanglaTime.say(at) + rep)
+        act((if (alarm) "alarm::অ্যালার্ম: " else "remind::রিমাইন্ডার: $title — ") + BanglaTime.say(at) + rep)
         val s = store.value.settings
         app.voice.speak("${if (repeat == "daily") "প্রতিদিন " else ""}${BanglaTime.sayAt(at)} সেট করে দিলাম।", s.pitch, s.rate)
         setFeel(Feel.HAPPY, 3000)

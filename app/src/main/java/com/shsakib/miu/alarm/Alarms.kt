@@ -140,8 +140,8 @@ object Alarms {
         )
         val loud = r.kind == "alarm" || r.kind == "remind"
         val title = when (r.kind) {
-            "alarm" -> "মিউ ⏰ অ্যালার্ম"; "prayer" -> "🕌 ${r.title}-এর সময়"; "focus" -> "⏱️ টাইমার শেষ"
-            "morning" -> "☀️ শুভ সকাল"; else -> "মিউ মনে করিয়ে দিচ্ছে"
+            "alarm" -> "মিউ · অ্যালার্ম"; "prayer" -> "${r.title}-এর নামাজের সময়"; "focus" -> "টাইমার শেষ"
+            "morning" -> "শুভ সকাল"; else -> "মিউ মনে করিয়ে দিচ্ছে"
         }
         val n = NotificationCompat.Builder(ctx, if (loud) CH_ALARM else CH_SOFT)
             .setSmallIcon(R.drawable.ic_stat_miu)

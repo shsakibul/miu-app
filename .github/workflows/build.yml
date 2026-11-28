@@ -23,13 +23,11 @@ jobs:
         with:
           gradle-version: "9.9.3"
 
-      - name: Fonts (Hind Siliguri, OFL)
+      - name: Fonts (Noto Sans Bengali, OFL)
         continue-on-error: true
         run: |
           mkdir -p app/src/main/assets/fonts
-          for w in Regular Medium SemiBold Bold; do
-            curl -sfL -o app/src/main/assets/fonts/HindSiliguri-$w.ttf "https://github.com/google/fonts/raw/main/ofl/hindsiliguri/HindSiliguri-$w.ttf" || rm -f app/src/main/assets/fonts/HindSiliguri-$w.ttf
-          done
+          curl -sfL -o app/src/main/assets/fonts/NotoSansBengali.ttf "https://github.com/google/fonts/raw/main/ofl/notosansbengali/NotoSansBengali%5Bwdth%2Cwght%5D.ttf" || rm -f app/src/main/assets/fonts/NotoSansBengali.ttf
           ls -la app/src/main/assets/fonts
 
       - name: Test & build

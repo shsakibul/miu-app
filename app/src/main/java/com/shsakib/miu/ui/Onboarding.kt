@@ -90,12 +90,12 @@ fun Onboarding(app: MiuApp, ui: UiActions) {
             else -> {
                 Text("কয়েকটা অনুমতি", color = C.text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp))
                 Text("মিউ যেন শুনতে পারে, ঠিক সময়ে ডাকতে পারে, আর তোমার এলাকার নামাজ-আবহাওয়া জানে।", color = C.soft, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 10.dp))
-                if (Build.VERSION.SDK_INT >= 33) GhostButton("🔔 নোটিফিকেশন", Modifier.fillMaxWidth().padding(top = 8.dp)) { ui.askNotif() }
-                GhostButton("🎙️ মাইক্রোফোন", Modifier.fillMaxWidth().padding(top = 8.dp)) { ui.askMic() }
-                GhostButton("📍 এলাকা (নামাজ ও আবহাওয়া)", Modifier.fillMaxWidth().padding(top = 8.dp)) { ui.askLocation() }
+                if (Build.VERSION.SDK_INT >= 33) GhostButton("নোটিফিকেশন", Modifier.fillMaxWidth().padding(top = 8.dp)) { ui.askNotif() }
+                GhostButton("মাইক্রোফোন", Modifier.fillMaxWidth().padding(top = 8.dp)) { ui.askMic() }
+                GhostButton("এলাকা (নামাজ ও আবহাওয়া)", Modifier.fillMaxWidth().padding(top = 8.dp)) { ui.askLocation() }
                 Spacer(Modifier.height(24.dp))
                 GradButton("শেষ! মিউকে দেখো", Modifier.fillMaxWidth(), coral = true) {
-                    if (app.store.value.habits.isEmpty()) listOf("পানি খাওয়া" to "💧", "পড়াশোনা" to "📚", "নামাজ" to "🕌").forEach { (n, i) -> app.store.addHabit(n, i) }
+                    if (app.store.value.habits.isEmpty()) listOf("পানি খাওয়া" to "water", "পড়াশোনা" to "book", "নামাজ" to "prayer").forEach { (n, i) -> app.store.addHabit(n, i) }
                     app.store.setSettings { it.copy(onboarded = true) }
                     val c = app.store.value.profile.let { it.callMe.ifBlank { it.name.ifBlank { "বন্ধু" } } }
                     app.miu.setFeel(Feel.LOVE, 4000)

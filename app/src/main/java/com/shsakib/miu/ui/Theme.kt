@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+
 package com.shsakib.miu.ui
 
 import android.content.Context
@@ -70,15 +72,13 @@ object Fonts {
     fun get(ctx: Context): FontFamily = family ?: run {
         val f = runCatching {
             val am = ctx.assets
-            am.open("fonts/HindSiliguri-Regular.ttf").close()
-            fun has(n: String) = runCatching { am.open("fonts/$n").close(); true }.getOrDefault(false)
-            fun pick(n: String) = if (has(n)) n else "HindSiliguri-Regular.ttf"
-            FontFamily(
-                androidx.compose.ui.text.font.Font("fonts/HindSiliguri-Regular.ttf", am, FontWeight.Normal),
-                androidx.compose.ui.text.font.Font("fonts/" + pick("HindSiliguri-Medium.ttf"), am, FontWeight.Medium),
-                androidx.compose.ui.text.font.Font("fonts/" + pick("HindSiliguri-SemiBold.ttf"), am, FontWeight.SemiBold),
-                androidx.compose.ui.text.font.Font("fonts/" + pick("HindSiliguri-Bold.ttf"), am, FontWeight.Bold),
+            val path = "fonts/NotoSansBengali.ttf"
+            am.open(path).close()
+            fun w(weight: Int) = androidx.compose.ui.text.font.Font(
+                path, am, FontWeight(weight),
+                variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(weight)),
             )
+            FontFamily(w(400), w(500), w(600), w(700))
         }.getOrDefault(FontFamily.Default)
         family = f; f
     }

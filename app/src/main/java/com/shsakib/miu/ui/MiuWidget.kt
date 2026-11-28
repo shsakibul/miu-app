@@ -40,8 +40,8 @@ class MiuWidget : AppWidgetProvider() {
                 val next = db.reminders.filter { !it.done && it.at > now && it.kind != "morning" }.minByOrNull { it.at }
                 val doneH = db.habits.count { HabitStats.doneToday(it) }
                 val line = when {
-                    next != null -> (if (next.kind == "prayer") "🕌 " else if (next.alarm) "⏰ " else "🔔 ") + "${next.title} — ${BanglaTime.say(next.at)}"
-                    db.habits.isNotEmpty() -> "🔥 আজকের অভ্যাস ${Bn.bn(doneH)}/${Bn.bn(db.habits.size)}"
+                    next != null -> "${next.title} — ${BanglaTime.say(next.at)}"
+                    db.habits.isNotEmpty() -> "আজকের অভ্যাস ${Bn.bn(doneH)}/${Bn.bn(db.habits.size)}"
                     else -> "মাইকে চাপো, কথা বলো"
                 }
                 val open = PendingIntent.getActivity(ctx, 21, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

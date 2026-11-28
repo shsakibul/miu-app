@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -107,7 +108,7 @@ fun HabitsScreen(app: MiuApp) {
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GhostButton("সাধারণগুলো যোগ করো") {
-                    listOf("পানি খাওয়া" to "💧", "পড়াশোনা" to "📚", "নামাজ" to "🕌", "ব্যায়াম" to "🏃").forEach { (n, i) -> app.store.addHabit(n, i) }
+                    listOf("পানি খাওয়া" to "water", "পড়াশোনা" to "book", "নামাজ" to "prayer", "ব্যায়াম" to "run").forEach { (n, i) -> app.store.addHabit(n, i) }
                 }
             }
         }
@@ -116,11 +117,11 @@ fun HabitsScreen(app: MiuApp) {
             val done = HabitStats.doneToday(h)
             Glass(Modifier.fillMaxWidth().padding(bottom = 10.dp), padding = 14.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(C.card), contentAlignment = Alignment.Center) { Text(h.icon, fontSize = 22.sp) }
+                    IconTile(MiuIcons.habit(h.icon), C.lime, 44.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(h.name, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text("🔥 ${Bn.bn(HabitStats.streak(h))} দিনের ধারা", color = C.soft, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(androidx.compose.material.icons.Icons.Rounded.LocalFireDepartment, null, tint = C.coral, modifier = Modifier.size(14.dp)); Text(" ${Bn.bn(HabitStats.streak(h))} দিনের ধারা", color = C.soft, fontSize = 12.sp) }
                     }
                     Box(
                         Modifier.size(40.dp).clip(CircleShape)

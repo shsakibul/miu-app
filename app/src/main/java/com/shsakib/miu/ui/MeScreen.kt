@@ -179,7 +179,7 @@ fun MeScreen(app: MiuApp, ui: UiActions, onBack: () -> Unit) {
             Text("এলাকা: ${s.city}", color = C.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             Text(Prayer.todayLine(s.lat, s.lon), color = C.soft, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("📍 আমার এলাকা", s.city == "আমার এলাকা") { ui.askLocation() }
+                Pill("আমার এলাকা (GPS)", s.city == "আমার এলাকা") { ui.askLocation() }
                 Cities.list.forEach { (n, la, lo) ->
                     Pill(n, s.city == n) {
                         app.store.setSettings { it.copy(city = n, lat = la, lon = lo) }
@@ -262,8 +262,8 @@ fun ApiKeyCard(app: MiuApp, compact: Boolean = false) {
         if (!compact) {
             Text("Gemini মডেল:", color = C.text, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
             Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("⚡ দ্রুত", s.geminiModel.contains("lite")) { app.store.setSettings { it.copy(geminiModel = "gemini-flash-lite-latest") } }
-                Pill("🧠 বেশি চালাক", !s.geminiModel.contains("lite")) { app.store.setSettings { it.copy(geminiModel = "gemini-flash-latest") } }
+                Pill("দ্রুত", s.geminiModel.contains("lite")) { app.store.setSettings { it.copy(geminiModel = "gemini-flash-lite-latest") } }
+                Pill("বেশি চালাক", !s.geminiModel.contains("lite")) { app.store.setSettings { it.copy(geminiModel = "gemini-flash-latest") } }
             }
         }
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -278,7 +278,7 @@ fun ApiKeyCard(app: MiuApp, compact: Boolean = false) {
             }
         }
         if (result.isNotBlank()) Text(result, color = if (result.contains("✗")) C.coral else C.lime, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-        Text("🔒 কী শুধু তোমার ফোনেই থাকে। কাউকে দেবে না।", color = C.soft, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("কী শুধু তোমার ফোনেই থাকে। কাউকে দেবে না।", color = C.soft, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 

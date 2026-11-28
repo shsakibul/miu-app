@@ -96,7 +96,7 @@ fun ChatScreen(app: MiuApp) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (chats.isEmpty() && live == null) item {
-                Bubble(ChatMsg(0, "miu", "হ্যালো! আমি মিউ 🐱 তোমার ছোট্ট বন্ধু। নিচের মাইকে চাপো, অথবা লেখো। যেমন: “কাল সকাল ১০টায় স্কুল, মনে করিয়ে দিও”", 0))
+                Bubble(ChatMsg(0, "miu", "হ্যালো! আমি মিউ, তোমার ছোট্ট বন্ধু। নিচের মাইকে চাপো, অথবা লেখো। যেমন: “কাল সকাল ১০টায় স্কুল, মনে করিয়ে দিও”", 0))
             }
             items(chats, key = { it.id }) { Bubble(it) }
             live?.let { l -> item(key = "live") { Bubble(ChatMsg(-1, "miu", if (l.isEmpty()) "…" else l, 0)) } }
@@ -129,8 +129,16 @@ fun ChatScreen(app: MiuApp) {
 private fun Bubble(m: ChatMsg) {
     when (m.role) {
         "act" -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text(m.text, fontSize = 13.sp, color = C.lime,
-                modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x1FB8FF5C)).border(1.dp, Color(0x33B8FF5C), RoundedCornerShape(14.dp)).padding(12.dp, 6.dp))
+            val key = m.text.substringBefore("::", "remind")
+            val text = m.text.substringAfter("::").replace(Regex("^[^\\p{L}\\p{N}]+"), "")
+            Row(
+                Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x1FB8FF5C)).border(1.dp, Color(0x33B8FF5C), RoundedCornerShape(14.dp)).padding(10.dp, 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(MiuIcons.action(key), null, tint = C.lime, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(text, fontSize = 13.sp, color = C.lime)
+            }
         }
         "user" -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             Text(m.text, color = C.navy, fontSize = 16.sp, fontWeight = FontWeight.Medium,
