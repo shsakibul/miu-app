@@ -9,12 +9,21 @@ sealed interface Action {
     data class Note(val text: String) : Action
     data class Task(val text: String) : Action
     data class Done(val text: String) : Action
+    data class Habit(val name: String) : Action
+    data class Countdown(val title: String, val whenText: String) : Action
+    data class Focus(val minutes: Int) : Action
     data class Remember(val text: String) : Action
     data class Search(val query: String) : Action
 }
 
+enum class Feel { NORMAL, HAPPY, LOVE, SAD, ANGRY, SURPRISED, SHY, SLEEPY }
+
 object Actions {
-    private val TAG = Regex("\\[\\[\\s*(REMIND|ALARM|NOTE|TASK|DONE|REMEMBER|SEARCH)\\s*\\|([^\\]\\n]*)(?:\\]\\]|$)", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
+    private val TAG = Regex(
+        "\\[\\[\\s*(REMIND|ALARM|NOTE|TASK|DONE|HABIT|COUNTDOWN|FOCUS|REMEMBER|SEARCH)\\s*\\|([^\\]\\n]*)(?:\\]\\]|$)",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
+    )
+    private val FEEL = Regex("^\\s*\\[\\s*(happy|love|sad|angry|surprised|shy|sleepy|normal)\\s*\\]\\s*", RegexOption.IGNORE_CASE)
 
     fun parse(full: String): List<Action> = TAG.findAll(full).mapNotNull { m ->
         val args = m.groupValues[2].split('|').map { it.trim() }
@@ -26,17 +35,25 @@ object Actions {
             "NOTE" -> a0.takeIf { it.isNotBlank() }?.let { Action.Note(it) }
             "TASK" -> a0.takeIf { it.isNotBlank() }?.let { Action.Task(it) }
             "DONE" -> Action.Done(a0)
+            "HABIT" -> a0.takeIf { it.isNotBlank() }?.let { Action.Habit(it) }
+            "COUNTDOWN" -> a0.takeIf { it.isNotBlank() }?.let { Action.Countdown(it, a1) }
+            "FOCUS" -> Action.Focus(Bn.ascii(a0).filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, 180) ?: 25)
             "REMEMBER" -> a0.takeIf { it.isNotBlank() }?.let { Action.Remember(it) }
             "SEARCH" -> a0.takeIf { it.isNotBlank() }?.let { Action.Search(it) }
             else -> null
         }
     }.toList()
 
-    /** Text that is shown and spoken: everything before the first command. */
+    fun feel(full: String): Feel? = FEEL.find(full)?.let { runCatching { Feel.valueOf(it.groupValues[1].uppercase()) }.getOrNull() }
+
+    /** Text that is shown and spoken: no feeling tag, nothing after the first command. */
     fun visible(full: String): String {
         var s = full
         val i = s.indexOf("[[")
         if (i >= 0) s = s.substring(0, i)
+        s = s.replace(FEEL, "")
+        // While streaming, hide a half-written feeling tag like "[hap".
+        if (s.trimStart().startsWith("[") && !s.contains("]") && s.length < 14) s = ""
         s = s.trimEnd('[', ' ', '\n')
         return s.replace("**", "").replace(Regex("(?m)^\\s*(Miu|মিউ)\\s*:\\s*"), "")
     }
@@ -47,7 +64,16 @@ object Rules {
     private fun has(t: String, vararg words: String) = words.any { t.contains(Bn.nukta(it)) }
 
     private val REMIND_WORDS = arrayOf("মনে করিয়ে", "মনে করাবে", "মনে করাইও", "মনে করাবি", "মনে করিয়ো", "রিমাইন্ডার", "remind")
-    private val ALARM_WORDS = arrayOf("অ্যালার্ম", "এলার্ম", "অ্যালার্ম", "alarm", "ডেকে দিও", "ডেকে দিবে", "ডেকে দেবে", "ডেকে তুলো", "জাগিয়ে")
+    private val ALARM_WORDS = arrayOf("অ্যালার্ম", "এলার্ম", "alarm", "ডেকে দিও", "ডেকে দিবে", "ডেকে দেবে", "ডেকে তুলো", "জাগিয়ে")
+
+    fun repeatOf(text: String): String {
+        val t = Bn.norm(text)
+        return when {
+            has(t, "প্রতিদিন", "প্রতি দিন", "রোজ", "প্রত্যেকদিন", "প্রত্যেক দিন", "প্রতি রাতে", "প্রতি সকালে", "প্রতি বিকেলে", "প্রতি সন্ধ্যায়", "every day", "daily") -> "daily"
+            has(t, "প্রতি সপ্তাহে", "প্রতি শনিবার", "প্রতি রবিবার", "প্রতি সোমবার", "প্রতি মঙ্গলবার", "প্রতি বুধবার", "প্রতি বৃহস্পতিবার", "প্রতি শুক্রবার", "প্রত্যেক শুক্রবার", "weekly") -> "weekly"
+            else -> "none"
+        }
+    }
 
     fun instant(text: String, db: Db, now: LocalDateTime): String? {
         val t = Bn.norm(text)
@@ -57,8 +83,13 @@ object Rules {
         if (has(t, "কত তারিখ", "তারিখ কত", "কী বার", "কি বার", "কোন বার")) {
             return "আজ ${BanglaTime.nowLine(now).substringBeforeLast(",")}।"
         }
+        if (has(t, "নামাজের সময়", "নামাযের সময়", "আজানের সময়", "আজান কখন", "নামাজ কখন", "ওয়াক্ত")) {
+            val s = db.settings
+            val (name, at) = Prayer.next(s.lat, s.lon, now)
+            return "${s.city}-এ আজকের নামাজের সময়: ${Prayer.todayLine(s.lat, s.lon)}। পরের নামাজ $name, ${BanglaTime.clock(at)}-এ।"
+        }
         val ask = has(t, "কী কী", "কি কি", "বলো", "শোনাও", "দেখাও", "কয়টা", "আছে")
-        val adding = has(t, "যোগ", "লিখে", "রাখো", "রাখ", "নতুন")
+        val adding = has(t, "যোগ", "লিখে", "রাখো", "রাখ", "নতুন", "মনে করিয়ে")
         if (ask && !adding && has(t, "নোট")) {
             val n = db.notes.takeLast(5)
             return if (n.isEmpty()) "এখনো কোনো নোট নেই।" else "তোমার নোটগুলো: " + n.joinToString("। ") { it.text } + "।"
@@ -68,19 +99,22 @@ object Rules {
             return if (k.isEmpty()) "তালিকায় কোনো কাজ বাকি নেই, দারুণ!" else "বাকি কাজ ${Bn.bn(k.size)}টা: " + k.joinToString("। ") { it.text } + "।"
         }
         if (ask && !adding && has(t, "রিমাইন্ডার", "কী কী মনে করাবে", "কি কি মনে করাবে", "অ্যালার্ম কয়টা")) {
-            val r = db.reminders.filter { !it.done && it.at > System.currentTimeMillis() }.sortedBy { it.at }
+            val r = db.reminders.filter { !it.done && it.at > System.currentTimeMillis() && it.kind != "prayer" }.sortedBy { it.at }
             return if (r.isEmpty()) "এখন কোনো রিমাইন্ডার সেট করা নেই।" else r.take(5).joinToString("। ") { "${BanglaTime.say(it.at)} — ${it.title}" } + "।"
         }
         return null
     }
 
-    /** Used when the AI isn't loaded, or as a safety net when it forgot the command. */
+    fun wantsWeather(text: String) = has(Bn.norm(text), "আবহাওয়া", "বৃষ্টি", "গরম", "ঠান্ডা", "শীত", "তাপমাত্রা", "রোদ", "ছাতা", "weather")
+
+    /** Used when no AI key is set, or as a safety net when the AI forgot the command. */
     fun detect(text: String, now: LocalDateTime, strict: Boolean): Action? {
         val t = Bn.norm(text)
         val time = BanglaTime.parse(text, now)
         if (has(t, *ALARM_WORDS) && time != null) return Action.Alarm(text)
         if (has(t, *REMIND_WORDS)) return if (time != null || !strict) Action.Remind(title(text), text) else null
         if (strict) return null
+        if (has(t, "টাইমার", "ফোকাস")) return Action.Focus(Bn.ascii(text).filter { it.isDigit() }.take(3).toIntOrNull()?.coerceIn(1, 180) ?: 25)
         if (has(t, "লিখে রাখ", "নোট কর", "নোট রাখ", "নোটে")) return Action.Note(strip(text, "লিখে রাখো", "লিখে রাখ", "নোট করো", "নোট কর", "নোট রাখো", "নোটে", "প্লিজ", "একটু"))
         if (has(t, "কাজের তালিকায়", "টাস্কে", "তালিকায় যোগ")) return Action.Task(strip(text, "কাজের তালিকায়", "টাস্কে", "তালিকায়", "যোগ করো", "যোগ কর", "রাখো", "প্লিজ"))
         Regex(Bn.nukta("আমার নাম\\s+([^\\s,।]+)")).find(Bn.nukta(text))?.let { return Action.Remember("নাম: ${it.groupValues[1]}") }
@@ -100,6 +134,7 @@ object Rules {
             "(সাড়ে|সারে|পৌনে|সোয়া)?\\s*[০-৯\\d]{1,2}\\s*(টায়|টার|টাতে|টা|টে)(\\s*[০-৯\\d]{1,2}\\s*মিনিট)?",
             "[০-৯\\d]{1,2}\\s*[:.]\\s*[০-৯\\d]{2}",
             "[০-৯\\d]+\\s*(মিনিট|ঘণ্টা|ঘন্টা|দিন)\\s*(পরে|পর|বাদে)?",
+            "প্রতিদিন|প্রত্যেকদিন|রোজ|প্রতি",
             "আগামীকাল|কালকে|পরশু|আজকে|আজ|(?<![\\u0980-\\u09FF])কাল",
             "ভোর(ে)?|সকাল(ে)?|দুপুর(ে)?|বিকাল(ে)?|বিকেল(ে)?|সন্ধ্যা(য়)?|রাত(ে)?",
             "মনে করিয়ে দিও|মনে করিয়ে দিবে|মনে করিয়ে দেবে|মনে করিয়ে দিস|মনে করিয়ো|মনে করাবে|মনে করিয়ে|রিমাইন্ডার( দাও| সেট করো)?",

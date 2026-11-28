@@ -2,7 +2,7 @@ name: Build Miu APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,15 @@ jobs:
         with:
           gradle-version: "9.9.3"
 
+      - name: Fonts (Hind Siliguri, OFL)
+        continue-on-error: true
+        run: |
+          mkdir -p app/src/main/assets/fonts
+          for w in Regular Medium SemiBold Bold; do
+            curl -sfL -o app/src/main/assets/fonts/HindSiliguri-$w.ttf "https://github.com/google/fonts/raw/main/ofl/hindsiliguri/HindSiliguri-$w.ttf" || rm -f app/src/main/assets/fonts/HindSiliguri-$w.ttf
+          done
+          ls -la app/src/main/assets/fonts
+
       - name: Test & build
         run: |
           set -o pipefail
@@ -36,24 +45,19 @@ jobs:
           split -l 12 err.txt part_
           for p in part_*; do echo "::error title=build::$(sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' $p)"; done
 
-      - name: Check model links
-        continue-on-error: true
-        run: |
-          for u in https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm; do
-            c=$(curl -s -o /dev/null -w '%{http_code}' -I -L "$u"); echo "::notice title=model::$c $u"
-          done
-
       - name: Prepare APK
+        if: github.ref == 'refs/heads/main'
         run: |
           mkdir -p out
           cp app/build/outputs/apk/release/app-release.apk out/Miu.apk
           echo "::notice title=size::$(du -h out/Miu.apk | cut -f1)"
 
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: মিউ v0.1.${{ github.run_number }}
+          name: মিউ v0.2.${{ github.run_number }}
           body: |
             মিউ অ্যাপের নতুন সংস্করণ। ফোনে **Miu.apk** নামিয়ে ইনস্টল করো।
             সবসময় সর্বশেষ সংস্করণের লিংক: https://github.com/${{ github.repository }}/releases/latest/download/Miu.apk

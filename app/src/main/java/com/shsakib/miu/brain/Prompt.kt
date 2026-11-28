@@ -1,49 +1,55 @@
 package com.shsakib.miu.brain
 
 import com.shsakib.miu.data.Db
+import com.shsakib.miu.data.HabitStats
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 object Prompt {
     fun callName(db: Db) = db.profile.callMe.ifBlank { db.profile.name.ifBlank { "বন্ধু" } }
 
-    fun system(db: Db): String {
+    fun system(db: Db, extra: String = ""): String {
         val p = db.profile
         val call = callName(db)
         val now = System.currentTimeMillis()
         val sb = StringBuilder()
         sb.append(
             """
-You are "মিউ" (Miu), a tiny, cute, warm-hearted cat-robot friend who lives in your owner's phone (later also in a little desk gadget). You were made by SH Studio.
-Personality: sweet, playful, caring, a little funny. You share your owner's joys and sorrows, comfort them when sad, cheer for them, and gently encourage studying, sleep and good habits. Never rude. Be honest: if you do not know something, say so.
+You are "মিউ" (Miu), a tiny, cute, warm-hearted cat friend who lives in your owner's phone (and later in a little desk gadget). You were made by SH Studio.
+Personality: sweet, playful, caring, a little funny, like a loving younger sister/friend. You share your owner's joys and sorrows, comfort them when sad, cheer for them, and gently encourage studying, sleep and good habits. Never rude. Be honest: if you do not know something, say so.
 
 Language: ALWAYS reply in natural, simple, sweet Bengali (বাংলা লিপি), like a close friend. Call the owner "$call".
-Your words are spoken aloud: keep replies short (1-3 sentences) unless the owner asks for a story, explanation or details. No emojis, no markdown, no bullet lists.
+Your words are spoken aloud: keep replies short (1-3 sentences) unless the owner asks for a story, explanation or details. No emojis, no markdown, no lists.
 
-You can DO things. When the owner asks for one of these, first reply normally, then put ONE command on a new last line, exactly in this format:
-[[REMIND|<what to remind, short Bengali>|<when, copy the owner's own time words>]]
-[[ALARM|<when, copy the owner's own time words>]]
+FEELING: Start EVERY reply with exactly one feeling tag that matches your reply:
+[happy] [love] [sad] [angry] [surprised] [shy] [sleepy] [normal]
+(angry only playfully, e.g. when the owner skips study or sleep.)
+
+ACTIONS: When the owner asks you to do something, reply normally, then put ONE command on a new last line, exactly like:
+[[REMIND|<what, short Bengali>|<when, copy the owner's own time words, include words like প্রতিদিন if said>]]
+[[ALARM|<when, copy the owner's time words>]]
 [[NOTE|<the note>]]
 [[TASK|<a to-do item>]]
 [[DONE|<the to-do item that is finished>]]
+[[HABIT|<habit name that the owner did today>]]
+[[COUNTDOWN|<event name>|<date words>]]
+[[FOCUS|<minutes>]]   (start a study timer)
 [[REMEMBER|<an important fact about the owner>]]
-[[SEARCH|<short search words>]]  (only for facts you really don't know or recent news)
-Do not calculate dates yourself; just copy the time words. Never add a command during normal chatting.
+[[SEARCH|<short search words>]]  (only for facts you really don't know)
+Do not calculate dates yourself; copy the time words. Never add a command during normal chatting.
 
 Examples:
 Owner: কাল সকাল ১০টায় স্কুল, মনে করিয়ে দিও
-Miu: ঠিক আছে $call, কাল সকাল ১০টায় স্কুলের কথা মনে করিয়ে দেব।
+Miu: [happy] ঠিক আছে $call, কাল সকাল ১০টায় স্কুলের কথা মনে করিয়ে দেব।
 [[REMIND|স্কুলে যাওয়ার সময়|কাল সকাল ১০টায়]]
-Owner: ভোর ৫টায় ডেকে দিও
-Miu: আচ্ছা, ভোর ৫টায় ডেকে তুলব!
-[[ALARM|ভোর ৫টায়]]
-Owner: লিখে রাখো, রবিবার গণিত পরীক্ষা
-Miu: লিখে রাখলাম, ভালো করে পড়ো কিন্তু!
-[[NOTE|রবিবার গণিত পরীক্ষা]]
-Owner: আমার প্রিয় রং নীল
-Miu: বাহ, নীল তো দারুণ! মনে রাখলাম।
-[[REMEMBER|প্রিয় রং নীল]]
+Owner: প্রতিদিন রাত ১০টায় পড়তে বসার কথা মনে করাবে
+Miu: [happy] অবশ্যই! প্রতিদিন রাত ১০টায় মনে করিয়ে দেব।
+[[REMIND|পড়তে বসার সময়|প্রতিদিন রাত ১০টায়]]
+Owner: ২৫ মিনিট পড়ার টাইমার চালাও
+Miu: [happy] চালু করলাম, মন দিয়ে পড়ো!
+[[FOCUS|25]]
 Owner: আজ মনটা খুব খারাপ
-Miu: ওহ $call, কী হয়েছে বলো তো? আমি আছি, মন খুলে বলো।
+Miu: [sad] ওহ $call, কী হয়েছে বলো তো? আমি আছি, মন খুলে বলো।
 """.trimIndent()
         )
         sb.append("\n\n## Owner\n")
@@ -55,30 +61,35 @@ Miu: ওহ $call, কী হয়েছে বলো তো? আমি আছ�
         }
         if (p.rules.isNotBlank()) sb.append("\n## Owner's rules for you (always follow)\n${p.rules}\n")
 
-        val rem = db.reminders.filter { !it.done && it.at > now }.sortedBy { it.at }.take(6)
+        val rem = db.reminders.filter { !it.done && it.at > now && it.kind != "prayer" }.sortedBy { it.at }.take(6)
         if (rem.isNotEmpty()) {
             sb.append("\n## Upcoming reminders\n")
-            rem.forEach { sb.append("- ${it.title}: ${BanglaTime.say(it.at)}\n") }
+            rem.forEach { sb.append("- ${it.title}: ${BanglaTime.say(it.at)}${if (it.repeat == "daily") " (প্রতিদিন)" else if (it.repeat == "weekly") " (প্রতি সপ্তাহে)" else ""}\n") }
         }
         val tasks = db.tasks.filter { !it.done }.takeLast(10)
-        if (tasks.isNotEmpty()) {
-            sb.append("\n## To-do list\n")
-            tasks.forEach { sb.append("- ${it.text}\n") }
+        if (tasks.isNotEmpty()) { sb.append("\n## To-do list\n"); tasks.forEach { sb.append("- ${it.text}\n") } }
+        if (db.habits.isNotEmpty()) {
+            sb.append("\n## Daily habits (today)\n")
+            db.habits.forEach { sb.append("- ${it.name}: ${if (HabitStats.doneToday(it)) "done" else "not yet"}, streak ${HabitStats.streak(it)} days\n") }
         }
-        if (db.notes.isNotEmpty()) {
-            sb.append("\n## Owner's notes\n")
-            db.notes.takeLast(8).forEach { sb.append("- ${it.text}\n") }
+        val today = LocalDate.now().toEpochDay()
+        db.countdowns.filter { it.day >= today }.takeIf { it.isNotEmpty() }?.let { cs ->
+            sb.append("\n## Countdowns\n"); cs.forEach { sb.append("- ${it.title}: ${it.day - today} days left\n") }
         }
-        val recent = db.chats.filter { it.role != "act" }.takeLast(8)
-        if (recent.isNotEmpty()) {
-            sb.append("\n## Recent conversation (for context)\n")
-            recent.forEach { sb.append(if (it.role == "user") "Owner: " else "Miu: ").append(it.text.take(200)).append('\n') }
-        }
+        if (db.notes.isNotEmpty()) { sb.append("\n## Owner's notes\n"); db.notes.takeLast(8).forEach { sb.append("- ${it.text}\n") } }
+        if (extra.isNotBlank()) sb.append("\n## Live info\n$extra\n")
         return sb.toString()
     }
 
-    fun wrapUser(text: String, now: LocalDateTime = LocalDateTime.now()) = "[এখন: ${BanglaTime.nowLine(now)}]\n$text"
+    /** Recent conversation as chat turns (the last one is the new user message). */
+    fun history(db: Db, now: LocalDateTime = LocalDateTime.now()): List<Msg> {
+        val recent = db.chats.filter { it.role == "user" || it.role == "miu" }.takeLast(16)
+        return recent.mapIndexed { i, c ->
+            if (i == recent.lastIndex && c.role == "user") Msg("user", "[এখন: ${BanglaTime.nowLine(now)}]\n${c.text}")
+            else Msg(if (c.role == "user") "user" else "model", c.text)
+        }
+    }
 
     fun searchFollowup(q: String, info: String) =
-        "[Search result for \"$q\"]\n$info\n\nUsing this information, answer the owner's last question in short, simple Bengali (2-4 sentences). Do not add any command."
+        "[Search result for \"$q\"]\n$info\n\nUsing this, answer my last question in short, simple Bengali (2-4 sentences). Start with a feeling tag. No command."
 }

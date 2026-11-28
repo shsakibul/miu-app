@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicLong
 
 @Serializable
@@ -19,18 +20,52 @@ data class Profile(
 @Serializable data class Fact(val id: Long, val text: String)
 @Serializable data class Note(val id: Long, val text: String, val at: Long)
 @Serializable data class TaskItem(val id: Long, val text: String, val done: Boolean = false, val at: Long = 0)
-@Serializable data class Reminder(val id: Long, val title: String, val at: Long, val alarm: Boolean = false, val done: Boolean = false)
+
+/** kind: remind | alarm | focus | morning | prayer.  repeat: none | daily | weekly */
+@Serializable
+data class Reminder(
+    val id: Long,
+    val title: String,
+    val at: Long,
+    val alarm: Boolean = false,
+    val done: Boolean = false,
+    val kind: String = "remind",
+    val repeat: String = "none",
+)
+
 @Serializable data class ChatMsg(val id: Long, val role: String, val text: String, val at: Long)
+@Serializable data class Habit(val id: Long, val name: String, val icon: String = "⭐", val days: List<String> = emptyList())
+@Serializable data class Countdown(val id: Long, val title: String, val day: Long)
+
+@Serializable
+data class Focus(
+    val endAt: Long = 0,          // 0 = not running
+    val mode: String = "study",   // study | break
+    val minutes: Int = 25,
+    val pausedLeftMs: Long = 0,   // >0 when paused
+    val reminderId: Long = 0,
+    val doneDay: String = "",
+    val doneCount: Int = 0,
+)
 
 @Serializable
 data class Settings(
-    val modelId: String = "gemma4-e2b",
-    val useGpu: Boolean = true,
-    val pitch: Float = 1.15f,
+    val geminiKey: String = "",
+    val groqKey: String = "",
+    val geminiModel: String = "gemini-flash-lite-latest",
+    val pitch: Float = 1.25f,
     val rate: Float = 1.0f,
-    val hfToken: String = "",
+    val voiceName: String = "",
     val autoListen: Boolean = false,
-    val allowMobileData: Boolean = false,
+    val wakeEnabled: Boolean = false,
+    val morningEnabled: Boolean = false,
+    val morningHour: Int = 7,
+    val morningMinute: Int = 0,
+    val prayerEnabled: Boolean = false,
+    val lat: Double = 23.8103,
+    val lon: Double = 90.4125,
+    val city: String = "ঢাকা",
+    val onboarded: Boolean = false,
 )
 
 @Serializable
@@ -41,17 +76,21 @@ data class Db(
     val tasks: List<TaskItem> = emptyList(),
     val reminders: List<Reminder> = emptyList(),
     val chats: List<ChatMsg> = emptyList(),
+    val habits: List<Habit> = emptyList(),
+    val countdowns: List<Countdown> = emptyList(),
+    val focus: Focus = Focus(),
     val settings: Settings = Settings(),
 )
 
 /** Tiny JSON database kept in the app's private storage. */
-class Store(ctx: Context) {
+class Store(private val ctx: Context) {
     private val file = File(ctx.filesDir, "miu.json")
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val ids = AtomicLong(System.currentTimeMillis())
     private val _db = MutableStateFlow(load())
     val db: StateFlow<Db> = _db
     val value: Db get() = _db.value
+    var onChange: (() -> Unit)? = null
 
     fun newId(): Long = ids.incrementAndGet()
 
@@ -71,7 +110,17 @@ class Store(ctx: Context) {
             tmp.renameTo(file)
         } catch (_: Exception) {
         }
+        runCatching { onChange?.invoke() }
     }
+
+    fun exportJson(): String = json.encodeToString(Db.serializer(), value.copy(settings = value.settings.copy(geminiKey = "", groqKey = "")))
+
+    fun importJson(text: String): Boolean = runCatching {
+        val d = json.decodeFromString(Db.serializer(), text)
+        val keep = value.settings
+        update { d.copy(settings = d.settings.copy(geminiKey = keep.geminiKey, groqKey = keep.groqKey, onboarded = true)) }
+        true
+    }.getOrDefault(false)
 
     private fun now() = System.currentTimeMillis()
 
@@ -80,13 +129,14 @@ class Store(ctx: Context) {
 
     fun clearChats() = update { it.copy(chats = emptyList()) }
 
-    fun addReminder(title: String, at: Long, alarm: Boolean): Reminder {
-        val r = Reminder(newId(), title, at, alarm)
+    fun addReminder(title: String, at: Long, alarm: Boolean, kind: String = if (alarm) "alarm" else "remind", repeat: String = "none"): Reminder {
+        val r = Reminder(newId(), title, at, alarm, false, kind, repeat)
         update { d -> d.copy(reminders = (d.reminders.filter { !it.done || it.at > now() - 3 * 86_400_000L } + r)) }
         return r
     }
 
     fun removeReminder(id: Long) = update { d -> d.copy(reminders = d.reminders.filter { it.id != id }) }
+    fun replaceReminder(r: Reminder) = update { d -> d.copy(reminders = d.reminders.map { if (it.id == r.id) r else it }) }
     fun markFired(id: Long) = update { d -> d.copy(reminders = d.reminders.map { if (it.id == id) it.copy(done = true) else it }) }
 
     fun addNote(text: String) = update { it.copy(notes = it.notes + Note(newId(), text, now())) }
@@ -101,6 +151,33 @@ class Store(ctx: Context) {
     }
     fun removeFact(id: Long) = update { d -> d.copy(facts = d.facts.filter { it.id != id }) }
 
+    fun addHabit(name: String, icon: String = "⭐") = update { it.copy(habits = it.habits + Habit(newId(), name, icon)) }
+    fun removeHabit(id: Long) = update { d -> d.copy(habits = d.habits.filter { it.id != id }) }
+    fun toggleHabitToday(id: Long, forceDone: Boolean = false) = update { d ->
+        val today = LocalDate.now().toString()
+        d.copy(habits = d.habits.map { h ->
+            if (h.id != id) h
+            else if (today in h.days) (if (forceDone) h else h.copy(days = h.days - today))
+            else h.copy(days = (h.days + today).takeLast(400))
+        })
+    }
+
+    fun addCountdown(title: String, day: Long) = update { it.copy(countdowns = it.countdowns + Countdown(newId(), title, day)) }
+    fun removeCountdown(id: Long) = update { d -> d.copy(countdowns = d.countdowns.filter { it.id != id }) }
+
+    fun setFocus(f: Focus) = update { it.copy(focus = f) }
     fun setProfile(p: Profile) = update { it.copy(profile = p) }
     fun setSettings(f: (Settings) -> Settings) = update { it.copy(settings = f(it.settings)) }
+
+}
+
+object HabitStats {
+    fun streak(h: Habit, today: LocalDate = LocalDate.now()): Int {
+        val set = h.days.toSet()
+        var d = if (today.toString() in set) today else today.minusDays(1)
+        var n = 0
+        while (d.toString() in set) { n++; d = d.minusDays(1) }
+        return n
+    }
+    fun doneToday(h: Habit) = LocalDate.now().toString() in h.days
 }

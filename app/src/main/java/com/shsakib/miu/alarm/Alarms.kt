@@ -15,30 +15,35 @@ import androidx.core.app.NotificationCompat
 import com.shsakib.miu.MiuApp
 import com.shsakib.miu.R
 import com.shsakib.miu.brain.BanglaTime
+import com.shsakib.miu.brain.Prayer
 import com.shsakib.miu.data.Reminder
 import com.shsakib.miu.ui.MainActivity
+import com.shsakib.miu.ui.MiuWidget
+import java.time.LocalDate
+import java.time.LocalDateTime
 
-/** Reminders & alarms use the phone's own AlarmManager, so they ring even without the AI or the gadget. */
+/** Reminders & alarms use the phone's own AlarmManager, so they ring even without internet or the gadget. */
 object Alarms {
     const val CH_ALARM = "miu_alarm"
+    const val CH_SOFT = "miu_soft"
     private const val ACTION_FIRE = "com.shsakib.miu.FIRE"
     const val ACTION_STOP = "com.shsakib.miu.STOP"
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        val ch = NotificationChannel(CH_ALARM, "মিউ-এর অ্যালার্ম ও রিমাইন্ডার", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "রিমাইন্ডার ও অ্যালার্ম বাজবে"
-            setSound(
-                RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
-            )
+        val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+        nm.createNotificationChannel(NotificationChannel(CH_ALARM, "মিউ-এর অ্যালার্ম ও রিমাইন্ডার", NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM), attrs)
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 600, 400, 600)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setBypassDnd(true)
-        }
-        nm.createNotificationChannel(ch)
+        })
+        nm.createNotificationChannel(NotificationChannel(CH_SOFT, "মিউ-এর নামাজ, সকাল ও টাইমার", NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), attrs)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
     }
 
     private fun firePi(ctx: Context, id: Long) = PendingIntent.getBroadcast(
@@ -69,16 +74,59 @@ object Alarms {
         ctx.getSystemService(NotificationManager::class.java).cancel(id.toInt())
     }
 
+    fun remove(ctx: Context, id: Long) { cancel(ctx, id); MiuApp.get(ctx).store.removeReminder(id) }
+
     fun rescheduleAll(ctx: Context) {
-        MiuApp.get(ctx).store.value.reminders.forEach { schedule(ctx, it) }
+        val app = MiuApp.get(ctx)
+        val now = System.currentTimeMillis()
+        // Repeating reminders whose time passed while the phone was off move to their next time.
+        app.store.value.reminders.filter { !it.done && it.at <= now && it.repeat != "none" }.forEach { app.store.replaceReminder(it.copy(at = nextAt(it.at, it.repeat))) }
+        app.store.value.reminders.forEach { schedule(ctx, it) }
+        ensurePrayer(ctx); ensureMorning(ctx)
+    }
+
+    fun nextAt(at: Long, repeat: String): Long {
+        var t = BanglaTime.fromMillis(at)
+        val now = LocalDateTime.now()
+        while (!t.isAfter(now)) t = if (repeat == "weekly") t.plusWeeks(1) else t.plusDays(1)
+        return BanglaTime.toMillis(t)
+    }
+
+    /** Keep exactly one upcoming prayer reminder when the option is on. */
+    fun ensurePrayer(ctx: Context) {
+        val app = MiuApp.get(ctx)
+        val s = app.store.value.settings
+        val old = app.store.value.reminders.filter { it.kind == "prayer" }
+        val now = System.currentTimeMillis()
+        if (!s.prayerEnabled) { old.forEach { remove(ctx, it.id) }; return }
+        if (old.any { !it.done && it.at > now }) return
+        old.forEach { remove(ctx, it.id) }
+        val (name, at) = Prayer.next(s.lat, s.lon)
+        schedule(ctx, app.store.addReminder(name, BanglaTime.toMillis(at), false, kind = "prayer"))
+    }
+
+    fun ensureMorning(ctx: Context) {
+        val app = MiuApp.get(ctx)
+        val s = app.store.value.settings
+        app.store.value.reminders.filter { it.kind == "morning" }.forEach { remove(ctx, it.id) }
+        if (!s.morningEnabled) return
+        var at = LocalDate.now().atTime(s.morningHour, s.morningMinute)
+        if (!at.isAfter(LocalDateTime.now())) at = at.plusDays(1)
+        schedule(ctx, app.store.addReminder("সকালের শুভেচ্ছা", BanglaTime.toMillis(at), false, kind = "morning", repeat = "daily"))
     }
 
     fun message(app: MiuApp, r: Reminder): String {
         val p = app.store.value.profile
         val call = p.callMe.ifBlank { p.name.ifBlank { "বন্ধু" } }
-        return if (r.alarm && (r.title.isBlank() || r.title == "অ্যালার্ম"))
-            "$call, ওঠো ওঠো! ${BanglaTime.clock(BanglaTime.fromMillis(r.at))} বেজে গেছে।"
-        else "$call, মনে আছে? ${r.title}। সময় হয়ে গেছে!"
+        return when (r.kind) {
+            "prayer" -> "$call, ${r.title}-এর নামাজের সময় হয়েছে। চলো নামাজ পড়ে নিই।"
+            "focus" -> if (r.title.contains("বিরতি")) "$call, বিরতি শেষ! চলো আবার পড়তে বসি।"
+                       else "দারুণ $call! পড়ার সময় শেষ। এবার একটু বিরতি নাও, পানি খাও।"
+            "morning" -> "শুভ সকাল $call!"
+            "alarm" -> if (r.title.isBlank() || r.title == "অ্যালার্ম")
+                "$call, ওঠো ওঠো! ${BanglaTime.clock(BanglaTime.fromMillis(r.at))} বেজে গেছে।" else "$call, ${r.title}! সময় হয়ে গেছে।"
+            else -> "$call, মনে আছে? ${r.title}। সময় হয়ে গেছে!"
+        }
     }
 
     fun ring(ctx: Context, r: Reminder) {
@@ -90,10 +138,15 @@ object Alarms {
             Intent(ctx, AlarmReceiver::class.java).setAction(ACTION_STOP).putExtra("id", r.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val n = NotificationCompat.Builder(ctx, CH_ALARM)
+        val loud = r.kind == "alarm" || r.kind == "remind"
+        val title = when (r.kind) {
+            "alarm" -> "মিউ ⏰ অ্যালার্ম"; "prayer" -> "🕌 ${r.title}-এর সময়"; "focus" -> "⏱️ টাইমার শেষ"
+            "morning" -> "☀️ শুভ সকাল"; else -> "মিউ মনে করিয়ে দিচ্ছে"
+        }
+        val n = NotificationCompat.Builder(ctx, if (loud) CH_ALARM else CH_SOFT)
             .setSmallIcon(R.drawable.ic_stat_miu)
-            .setContentTitle(if (r.alarm) "মিউ ⏰ অ্যালার্ম" else "মিউ মনে করিয়ে দিচ্ছে")
-            .setContentText(r.title)
+            .setContentTitle(title)
+            .setContentText(if (r.kind == "remind" || r.kind == "alarm") r.title else Alarms.message(MiuApp.get(ctx), r))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -102,7 +155,7 @@ object Alarms {
             .addAction(0, "বন্ধ করো", stop)
             .setAutoCancel(true)
             .build()
-        n.flags = n.flags or Notification.FLAG_INSISTENT
+        if (loud) n.flags = n.flags or Notification.FLAG_INSISTENT
         runCatching { ctx.getSystemService(NotificationManager::class.java).notify(r.id.toInt(), n) }
     }
 }
@@ -118,11 +171,28 @@ class AlarmReceiver : BroadcastReceiver() {
         }
         val r = app.store.value.reminders.firstOrNull { it.id == id } ?: return
         if (r.done) return
-        app.store.markFired(id)
+        if (r.repeat != "none") {
+            val next = r.copy(at = Alarms.nextAt(r.at, r.repeat))
+            app.store.replaceReminder(next)
+            Alarms.schedule(ctx, next)
+        } else app.store.markFired(id)
+        when (r.kind) {
+            "prayer" -> Alarms.ensurePrayer(ctx)
+            "focus" -> {
+                val f = app.store.value.focus
+                val today = LocalDate.now().toString()
+                val count = if (r.title.contains("বিরতি")) f.doneCount else (if (f.doneDay == today) f.doneCount + 1 else 1)
+                app.store.setFocus(f.copy(endAt = 0, pausedLeftMs = 0, reminderId = 0, doneDay = today, doneCount = count))
+            }
+        }
         Alarms.ring(ctx, r)
+        MiuWidget.refresh(ctx)
     }
 }
 
 class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { Alarms.rescheduleAll(ctx) }
+    override fun onReceive(ctx: Context, intent: Intent) {
+        Alarms.rescheduleAll(ctx)
+        MiuWidget.refresh(ctx)
+    }
 }

@@ -23,16 +23,36 @@ class Voice(ctx: Context) : TextToSpeech.OnInitListener {
     @Volatile var ready = false; private set
     @Volatile var bengaliOk = false; private set
     val speaking = MutableStateFlow(false)
+    var preferred: () -> String = { "" }
+
+    data class VoiceInfo(val name: String, val label: String, val local: Boolean)
+
+    /** All Bengali voices on the phone (Bangladesh and India). */
+    fun voices(): List<VoiceInfo> = runCatching {
+        tts.voices.orEmpty().filter { it.locale.language == "bn" || it.locale.language == "ben" }
+            .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { it.name }))
+            .mapIndexed { i, v ->
+                val region = if (v.locale.country.equals("IN", true)) "ভারত" else "বাংলাদেশ"
+                VoiceInfo(v.name, "কণ্ঠ ${i + 1} · $region" + if (v.isNetworkConnectionRequired) " · অনলাইন" else "", !v.isNetworkConnectionRequired)
+            }
+    }.getOrDefault(emptyList())
+
+    fun applyVoice(name: String) {
+        if (!ready) return
+        runCatching {
+            val v = tts.voices?.firstOrNull { it.name == name }
+            if (v != null) tts.voice = v
+            else tts.voices?.filter { it.locale.language == "bn" && !it.isNetworkConnectionRequired }?.maxByOrNull { it.quality }?.let { tts.voice = it }
+        }
+    }
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
         val r = tts.setLanguage(Locale("bn", "BD"))
         bengaliOk = r >= TextToSpeech.LANG_AVAILABLE
         if (!bengaliOk) bengaliOk = tts.setLanguage(Locale("bn", "IN")) >= TextToSpeech.LANG_AVAILABLE
-        runCatching {
-            tts.voices?.filter { it.locale.language == "bn" && !it.isNetworkConnectionRequired }
-                ?.maxByOrNull { it.quality }?.let { tts.voice = it }
-        }
+        ready = true
+        applyVoice(preferred())
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) { speaking.value = true }
             override fun onDone(id: String?) { if (pendingCount.decrementAndGet() <= 0) { pendingCount.set(0); speaking.value = false } }
@@ -40,7 +60,6 @@ class Voice(ctx: Context) : TextToSpeech.OnInitListener {
             override fun onError(id: String?) { onDone(id) }
             override fun onError(id: String?, code: Int) { onDone(id) }
         })
-        ready = true
         synchronized(queue) { queue.forEach { speak(it.first, it.second, it.third) }; queue.clear() }
     }
 
@@ -82,6 +101,7 @@ class Ear(private val ctx: Context) {
     fun available() = SpeechRecognizer.isRecognitionAvailable(ctx)
 
     fun start(onFinal: (String) -> Unit, onError: (String?) -> Unit) {
+        com.shsakib.miu.wake.WakeService.instance?.releaseMic()
         if (!available()) { onError("এই ফোনে কথা শোনার সার্ভিস (Google) পাওয়া যায়নি"); return }
         runCatching { sr?.destroy() }
         partial.value = ""

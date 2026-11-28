@@ -1,0 +1,148 @@
+package com.shsakib.miu.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.shsakib.miu.MiuApp
+import com.shsakib.miu.alarm.Focuser
+import com.shsakib.miu.brain.Bn
+import com.shsakib.miu.data.HabitStats
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+
+@Composable
+fun HabitsScreen(app: MiuApp) {
+    val db by app.store.db.collectAsState()
+    val f = db.focus
+    var left by remember { mutableStateOf(0L) }
+    var preset by remember { mutableIntStateOf(25) }
+    LaunchedEffect(f.endAt, f.pausedLeftMs) {
+        while (true) { left = if (f.endAt > 0) (f.endAt - System.currentTimeMillis()).coerceAtLeast(0) else f.pausedLeftMs; delay(500) }
+    }
+    val running = f.endAt > 0
+    val paused = !running && f.pausedLeftMs > 0
+    val total = (if (running || paused) f.minutes else preset) * 60_000L
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp).padding(bottom = 120.dp)) {
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Label("প্রতিদিন একটু একটু", C.lime)
+            Text("পড়া ও অভ্যাস", color = C.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        }
+
+        // Focus timer
+        Glass(Modifier.fillMaxWidth(), radius = 28.dp, brush = Brush.verticalGradient(listOf(Color(0xFF1B2450), Color(0xFF10163A)))) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Label(if (f.mode == "break" && (running || paused)) "বিরতি" else "পড়ার টাইমার", C.coral)
+                    Text(
+                        "আজ ${Bn.bn(if (f.doneDay == LocalDate.now().toString()) f.doneCount else 0)}টা সেশন শেষ",
+                        color = C.soft, fontSize = 13.sp,
+                    )
+                }
+                if (!running && !paused) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(25, 45, 60).forEach { m -> Pill(Bn.bn(m), preset == m) { preset = m } }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+                Ring(
+                    if (running || paused) 1f - left.toFloat() / total else 1f, Modifier.size(190.dp), 12.dp,
+                    if (f.mode == "break") Brush.linearGradient(listOf(C.lime, Color(0xFF4DE8A0))) else C.coralGrad,
+                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (running || paused) mmss(left) else mmss(preset * 60_000L), color = C.text, fontSize = 44.sp, fontWeight = FontWeight.Bold)
+                    Text(if (running) "মন দিয়ে পড়ো…" else if (paused) "থেমে আছে" else "শুরু করতে চাপো", color = C.soft, fontSize = 13.sp)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                when {
+                    running -> { GhostButton("থামাও", Modifier.weight(1f)) { Focuser.pause(app) }; GhostButton("বাতিল", Modifier.weight(1f)) { Focuser.stop(app) } }
+                    paused -> { GradButton("চালাও", Modifier.weight(1f), coral = true) { Focuser.resume(app) }; GhostButton("বাতিল", Modifier.weight(1f)) { Focuser.stop(app) } }
+                    else -> GradButton("▶  ${Bn.bn(preset)} মিনিট পড়া শুরু", Modifier.fillMaxWidth(), coral = true) {
+                        Focuser.start(app, preset)
+                        val s = app.store.value.settings
+                        app.voice.speak("চলো শুরু করি! ${Bn.bn(preset)} মিনিট মন দিয়ে পড়ো, আমি সময় দেখছি।", s.pitch, s.rate)
+                    }
+                }
+            }
+        }
+
+        SectionTitle("আজকের অভ্যাস")
+        if (db.habits.isEmpty()) {
+            Text("কিছু অভ্যাস যোগ করো — প্রতিদিন টিক দিলে ধারা (streak) বাড়বে।", color = C.soft, fontSize = 14.sp)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("সাধারণগুলো যোগ করো") {
+                    listOf("পানি খাওয়া" to "💧", "পড়াশোনা" to "📚", "নামাজ" to "🕌", "ব্যায়াম" to "🏃").forEach { (n, i) -> app.store.addHabit(n, i) }
+                }
+            }
+        }
+        val days = (6 downTo 0).map { LocalDate.now().minusDays(it.toLong()) }
+        db.habits.forEach { h ->
+            val done = HabitStats.doneToday(h)
+            Glass(Modifier.fillMaxWidth().padding(bottom = 10.dp), padding = 14.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(C.card), contentAlignment = Alignment.Center) { Text(h.icon, fontSize = 22.sp) }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(h.name, color = C.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Text("🔥 ${Bn.bn(HabitStats.streak(h))} দিনের ধারা", color = C.soft, fontSize = 12.sp)
+                    }
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape)
+                            .then(if (done) Modifier.background(Brush.linearGradient(listOf(C.lime, Color(0xFF4DE8A0)))) else Modifier.border(2.dp, C.lime.copy(alpha = 0.6f), CircleShape))
+                            .clickable { app.store.toggleHabitToday(h.id) },
+                        contentAlignment = Alignment.Center,
+                    ) { if (done) Icon(Icons.Filled.Check, "হয়েছে", tint = C.navy) }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    days.forEach { d ->
+                        val on = d.toString() in h.days
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(if (on) C.lime else Color(0x22FFFFFF)))
+                            Text(Bn.WEEK[d.dayOfWeek]!!.take(1), color = C.soft, fontSize = 10.sp)
+                        }
+                    }
+                    Text("মুছো", color = C.soft, fontSize = 11.sp, modifier = Modifier.clickable { app.store.removeHabit(h.id) })
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        AddBox("নতুন অভ্যাস… (যেমন: ইংরেজি শব্দ শেখা)") { app.store.addHabit(it) }
+    }
+}
