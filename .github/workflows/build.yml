@@ -31,7 +31,7 @@ jobs:
       - name: Report errors
         if: failure()
         run: |
-          grep -E -A3 "^e: |error:|What went wrong|AssertionError|Could not" build.log | grep -v -E "^> Task|help.gradle|--scan|--info|--stacktrace" | head -100 > err.txt || true
+          grep -E -A14 "^e: |error:|What went wrong|AssertionError|Could not" build.log | grep -v -E "^> Task|help.gradle|--scan|--info|--stacktrace" | head -100 > err.txt || true
           for f in app/build/test-results/testDebugUnitTest/*.xml; do [ -f "$f" ] && grep -A2 "<failure" "$f" | head -40 >> err.txt; done
           split -l 12 err.txt part_
           for p in part_*; do echo "::error title=build::$(sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' $p)"; done
