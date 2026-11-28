@@ -20,6 +20,11 @@ class MiuApp : Application() {
         Alarms.createChannels(this)
         runCatching { Alarms.rescheduleAll(this) }
         store.onChange = { MiuWidget.refreshSoon(this) }
+        // The old on-device model (v0.1) is no longer used: free that space.
+        Thread {
+            runCatching { java.io.File(getExternalFilesDir(null), "models").takeIf { it.exists() }?.deleteRecursively() }
+            runCatching { getSharedPreferences("models", MODE_PRIVATE).edit().clear().apply() }
+        }.start()
     }
 
     companion object {
