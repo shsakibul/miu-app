@@ -28,9 +28,15 @@ class CatPainter {
     private val navy = 0xFF0B1030.toInt()
     private val pink = 0xFFFF8FB1.toInt()
     private val coral = 0xFFFF6B6B.toInt()
-    private val headShader = LinearGradient(0f, 8f, 0f, 63f, cyan, blue, Shader.TileMode.CLAMP)
-    private val bodyShader = LinearGradient(0f, 54f, 0f, 94f, 0xFF3FD8FF.toInt(), 0xFF1866E6.toInt(), Shader.TileMode.CLAMP)
-    private val glowShader = RadialGradient(50f, 50f, 50f, intArrayOf(0x406FF3FF, 0x186FF3FF, 0x006FF3FF), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+    // Solid, softly shaded fur (lit from the top-left) so Miu looks like a real little toy cat, not glass.
+    private val headShader = RadialGradient(38f, 22f, 52f, intArrayOf(0xFF8CFCFF.toInt(), 0xFF3CC4FF.toInt(), 0xFF1F7CF2.toInt(), 0xFF1650C8.toInt()), floatArrayOf(0f, 0.35f, 0.75f, 1f), Shader.TileMode.CLAMP)
+    private val headShade = LinearGradient(0f, 44f, 0f, 63f, 0x00000000, 0x33061A66, Shader.TileMode.CLAMP)
+    private val bodyShader = RadialGradient(42f, 62f, 40f, intArrayOf(0xFF52D6FF.toInt(), 0xFF2A8DF5.toInt(), 0xFF1650C8.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+    private val tailShader = LinearGradient(0f, 0f, 18f, -28f, 0xFF1B62D8.toInt(), 0xFF4FD2FF.toInt(), Shader.TileMode.CLAMP)
+    private val bellyShader = RadialGradient(50f, 76f, 12f, intArrayOf(0xFF7FD6FF.toInt(), 0xFF5BB8FA.toInt(), 0xFF3A97F2.toInt()), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+    private val pawShader = LinearGradient(0f, 86f, 0f, 95f, 0xFFB5F5FF.toInt(), 0xFF63C9FF.toInt(), Shader.TileMode.CLAMP)
+    private val glowShader = RadialGradient(50f, 50f, 50f, intArrayOf(0x226FF3FF, 0x0C6FF3FF, 0x006FF3FF), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+    private val irisShader = RadialGradient(0f, 0f, 6.5f, intArrayOf(0xFF2A3F9E.toInt(), 0xFF101A4E.toInt(), 0xFF060A24.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
     private val path = Path()
     private val tmp = Path()
     private val m = Matrix()
@@ -66,12 +72,16 @@ class CatPainter {
             path.cubicTo(79f, 86f, 76f, 64f, 66f, 56f)
             path.close()
             p.shader = bodyShader; c.drawPath(path, p); p.shader = null
-            p.color = 0x33FFFFFF; r.set(40f, 68f, 60f, 89f); c.drawOval(r, p)
+            // soft fur belly (opaque)
+            p.shader = bellyShader; r.set(39f, 66f, 61f, 90f); c.drawOval(r, p); p.shader = null
+            // shadow the head casts on the body
+            p.color = 0x2A061A66; r.set(30f, 57f, 70f, 66f); c.drawOval(r, p)
             // paws
-            p.color = 0xFF7FF4FF.toInt()
+            p.shader = pawShader
             r.set(34f, 87f, 47.5f, 95f); c.drawOval(r, p)
             r.set(52.5f, 87f, 66f, 95f); c.drawOval(r, p)
-            p.color = 0x55164AB0; p.style = Paint.Style.STROKE; p.strokeWidth = 0.7f; p.strokeCap = Paint.Cap.ROUND
+            p.shader = null
+            p.color = 0x66164AB0; p.style = Paint.Style.STROKE; p.strokeWidth = 0.7f; p.strokeCap = Paint.Cap.ROUND
             for (x in listOf(39f, 42.5f, 57.5f, 61f)) c.drawLine(x, 92.5f, x, 94.3f, p)
             p.style = Paint.Style.FILL
             c.restore()
@@ -101,7 +111,8 @@ class CatPainter {
         path.cubicTo(18f, 62f, 14f, 51f, 19f, 40f)
         path.cubicTo(20f, 32f, 24f, 26f, 34f, 26f)
         path.close()
-        p.shader = headShader; c.drawPath(path, p); p.shader = null
+        p.shader = headShader; c.drawPath(path, p)
+        p.shader = headShade; c.drawPath(path, p); p.shader = null
 
         drawWhiskers(c, t)
         drawEyes(c, feel, act, t)
@@ -124,17 +135,19 @@ class CatPainter {
             Feel.ANGRY -> 24f to 8f
             Feel.SAD, Feel.SLEEPY -> 4f to 1f
             Feel.SURPRISED -> 8f to 9f
-            else -> 10f to 1.8f
+            else -> 13f to 1.9f
         }
+        val w1 = sin(t * speed)
+        val w2 = sin(t * speed - 1.2f)
         c.save()
         c.translate(69f, 87f)
-        c.rotate(sin(t * speed) * amp)
+        c.rotate(w1 * amp * 0.6f)
         path.reset()
         path.moveTo(0f, 0f)
-        path.cubicTo(13f, -2f, 19f, -12f, 16f, -24f)
-        path.cubicTo(15f, -28f, 19f, -31f, 21f, -28f)
+        path.cubicTo(13f, -2f, 19f + w2 * 4f, -12f, 16f + w2 * 6f, -24f)
+        path.cubicTo(15f + w2 * 7f, -28f, 19f + w2 * 8f, -31f, 21f + w2 * 8f, -28f + w1 * 1.5f)
         p.style = Paint.Style.STROKE; p.strokeWidth = 6.5f; p.strokeCap = Paint.Cap.ROUND
-        p.shader = bodyShader
+        p.shader = tailShader
         c.drawPath(path, p)
         p.shader = null; p.style = Paint.Style.FILL
         c.restore()
@@ -171,14 +184,19 @@ class CatPainter {
         earPath(true, path)
         m.reset(); m.setRotate(-rot - twitch, 30f, 32f); m.postTranslate(0f, lift); path.transform(m)
         c.drawPath(path, p)
+        p.shader = null; p.color = 0xFFFF9CC6.toInt()
+        tmp.reset(); tmp.moveTo(26f, 31f); tmp.lineTo(27.3f, 14f); tmp.lineTo(38f, 27f); tmp.close(); tmp.transform(m); c.drawPath(tmp, p)
+        p.shader = headShader
         earPath(false, path)
         m.reset(); m.setRotate(rot, 70f, 32f); m.postTranslate(0f, lift); path.transform(m)
         c.drawPath(path, p)
+        p.shader = null; p.color = 0xFFFF9CC6.toInt()
+        tmp.reset(); tmp.moveTo(61f, 28f); tmp.lineTo(75.5f, 17f); tmp.lineTo(76.5f, 33f); tmp.close(); tmp.transform(m); c.drawPath(tmp, p)
         p.shader = null
     }
 
     private fun drawWhiskers(c: Canvas, t: Float) {
-        p.color = 0xFF7DF9FF.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 2.1f; p.strokeCap = Paint.Cap.ROUND
+        p.color = 0xEEBFFBFF.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.strokeCap = Paint.Cap.ROUND
         val tw = sin(t * 3f) * 0.35f
         c.drawLine(8f, 47f + tw, 15.5f, 45.3f, p); c.drawLine(9f, 55f - tw, 16f, 51.6f, p)
         c.drawLine(92f, 47f + tw, 84.5f, 45.3f, p); c.drawLine(91f, 55f - tw, 84f, 51.6f, p)
@@ -196,8 +214,11 @@ class CatPainter {
         val cxs = floatArrayOf(35.5f, 64.5f)
         val cy = 43.8f
         // where Miu looks
-        var lx = (sin(t * 0.5f) + 0.3f * sin(t * 1.7f)).coerceIn(-1f, 1f) * 0.8f
-        var ly = 0.45f * sin(t * 0.37f)
+        val seg = (t / 2.1f).toInt()
+        val k = ((t % 2.1f) / 0.22f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+        fun h(n: Int, salt: Int) = (sin((n * 12.9898f + salt * 78.233f)) * 43758.547f).let { it - kotlin.math.floor(it) } * 2f - 1f
+        var lx = (h(seg - 1, 1) + (h(seg, 1) - h(seg - 1, 1)) * k) * 0.95f
+        var ly = (h(seg - 1, 2) + (h(seg, 2) - h(seg - 1, 2)) * k) * 0.55f
         when {
             act == Act.THINKING -> { lx = 0.6f; ly = -0.85f }
             act == Act.LISTENING -> { lx *= 0.25f; ly *= 0.2f }
@@ -232,10 +253,14 @@ class CatPainter {
                         heart(c, px, py + 0.5f, 5.2f, pink)
                     } else {
                         val (prx, pry) = when (feel) { Feel.SURPRISED -> 3.1f to 3.6f; Feel.ANGRY -> 4f to 5f; else -> 5.1f to 6.5f }
-                        p.color = navy; r.set(px - prx, py - pry, px + prx, py + pry); c.drawOval(r, p)
+                        c.save(); c.translate(px, py); c.scale(prx / 5.1f, pry / 6.5f)
+                        p.shader = irisShader; r.set(-5.1f, -6.5f, 5.1f, 6.5f); c.drawOval(r, p); p.shader = null
+                        c.restore()
                         p.color = 0xFFFFFFFF.toInt(); c.drawCircle(px - 1.5f, py - 2.6f, 1.7f, p)
                         p.color = 0xBBFFFFFF.toInt(); c.drawCircle(px + 1.6f, py + 2.3f, 0.8f, p)
                     }
+                    // a little shade under the upper lid makes the eye round and real
+                    p.color = 0x14061A66; r.set(cx - rad * 0.9f, cy - rad * o, cx + rad * 0.9f, cy - rad * o * 0.62f); c.drawOval(r, p)
                     // eyelids for moods (drawn in head colour so they blend in)
                     if (feel == Feel.SAD || feel == Feel.ANGRY) {
                         tmp.reset()
