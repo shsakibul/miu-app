@@ -18,7 +18,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = buildNo
-        versionName = "0.2.$buildNo"
+        versionName = "0.3.$buildNo"
         ndk { abiFilters += "arm64-v8a" }
     }
 

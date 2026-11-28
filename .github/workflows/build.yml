@@ -55,7 +55,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: মিউ v0.2.${{ github.run_number }}
+          name: মিউ v0.3.${{ github.run_number }}
           body: |
             মিউ অ্যাপের নতুন সংস্করণ। ফোনে **Miu.apk** নামিয়ে ইনস্টল করো।
             সবসময় সর্বশেষ সংস্করণের লিংক: https://github.com/${{ github.repository }}/releases/latest/download/Miu.apk
