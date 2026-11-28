@@ -108,8 +108,8 @@ class CatPainter {
         val shy = feel == Feel.SHY || feel == Feel.LOVE
         p.color = if (shy) 0xDDFF8FB1.toInt() else 0x99FF8FB1.toInt()
         val bw = if (shy) 5.6f else 4.6f
-        r.set(31f - bw, 52f, 31f + bw, 56.4f); c.drawOval(r, p)
-        r.set(69f - bw, 52f, 69f + bw, 56.4f); c.drawOval(r, p)
+        r.set(29.5f - bw, 55f, 29.5f + bw, 59.4f); c.drawOval(r, p)
+        r.set(70.5f - bw, 55f, 70.5f + bw, 59.4f); c.drawOval(r, p)
         drawMouth(c, feel, talking, amp)
         c.restore()
 
@@ -192,8 +192,8 @@ class CatPainter {
     }
 
     private fun drawEyes(c: Canvas, feel: Feel, act: Act, t: Float) {
-        val cxs = floatArrayOf(36.5f, 63.5f)
-        val cy = 44.5f
+        val cxs = floatArrayOf(35.5f, 64.5f)
+        val cy = 43.8f
         // where Miu looks
         var lx = (sin(t * 0.5f) + 0.3f * sin(t * 1.7f)).coerceIn(-1f, 1f) * 0.8f
         var ly = 0.45f * sin(t * 0.37f)
@@ -218,7 +218,7 @@ class CatPainter {
                     p.style = Paint.Style.FILL
                 }
                 else -> {
-                    val rad = when (feel) { Feel.SURPRISED -> 11.4f; else -> if (act == Act.LISTENING) 10.8f else 10.2f }
+                    val rad = when (feel) { Feel.SURPRISED -> 12.6f; else -> if (act == Act.LISTENING) 12.0f else 11.6f }
                     val o = blink(t)
                     r.set(cx - rad, cy - rad * o, cx + rad, cy + rad * o)
                     p.color = 0xFFFFFFFF.toInt(); c.drawOval(r, p)
@@ -229,10 +229,10 @@ class CatPainter {
                     if (feel == Feel.LOVE) {
                         heart(c, px, py + 0.5f, 5.2f, pink)
                     } else {
-                        val (prx, pry) = when (feel) { Feel.SURPRISED -> 3.1f to 3.6f; Feel.ANGRY -> 4f to 5f; else -> 4.6f to 5.9f }
+                        val (prx, pry) = when (feel) { Feel.SURPRISED -> 3.1f to 3.6f; Feel.ANGRY -> 4f to 5f; else -> 5.1f to 6.5f }
                         p.color = navy; r.set(px - prx, py - pry, px + prx, py + pry); c.drawOval(r, p)
-                        p.color = 0xFFFFFFFF.toInt(); c.drawCircle(px + 1.5f, py - 2.4f, 1.5f, p)
-                        p.color = 0xBBFFFFFF.toInt(); c.drawCircle(px - 1.4f, py + 2.1f, 0.7f, p)
+                        p.color = 0xFFFFFFFF.toInt(); c.drawCircle(px - 1.5f, py - 2.6f, 1.7f, p)
+                        p.color = 0xBBFFFFFF.toInt(); c.drawCircle(px + 1.6f, py + 2.3f, 0.8f, p)
                     }
                     // eyelids for moods (drawn in head colour so they blend in)
                     if (feel == Feel.SAD || feel == Feel.ANGRY) {
@@ -256,6 +256,7 @@ class CatPainter {
     }
 
     private fun drawMouth(c: Canvas, feel: Feel, talking: Boolean, amp: Float) {
+        c.save(); c.translate(0f, 1.2f)
         // nose
         tmp.reset(); tmp.moveTo(48.4f, 51.6f); tmp.lineTo(51.6f, 51.6f); tmp.lineTo(50f, 53.6f); tmp.close()
         p.color = pink; c.drawPath(tmp, p)
@@ -281,6 +282,7 @@ class CatPainter {
                 p.style = Paint.Style.FILL
             }
         }
+        c.restore()
     }
 
     private fun drawExtras(c: Canvas, feel: Feel, act: Act, t: Float, level: Float, body: Boolean) {
@@ -317,7 +319,7 @@ class CatPainter {
             Feel.SAD -> {
                 val k = (t * 0.35f) % 1f
                 p.color = (((1 - k) * 200).toInt() shl 24) or 0x9FE2FF
-                c.drawCircle(29.5f, 52f + k * 9f + dy * 0f, 1.3f, p)
+                c.drawCircle(27.5f, 54f + k * 8f, 1.3f, p)
             }
             Feel.ANGRY -> {
                 p.color = coral; p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.strokeCap = Paint.Cap.ROUND
