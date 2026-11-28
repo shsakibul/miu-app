@@ -67,6 +67,12 @@ class BanglaTimeTest {
         org.junit.Assert.assertFalse(com.shsakib.miu.wake.WakeService.isWake("আমি স্কুলে যাব"))
     }
 
+    @Test fun phoneTags() {
+        assertEquals(listOf(Action.Expense(50, "রিকশা ভাড়া")), Actions.parse("[happy] লিখে রাখলাম।\n[[EXPENSE|৫০|রিকশা ভাড়া]]"))
+        assertEquals(listOf(Action.Torch(false)), Actions.parse("[normal] বন্ধ করলাম\n[[TORCH|off]]"))
+        assertEquals(listOf(Action.WhatsApp("আম্মু / Ammu", "আসছি")), Actions.parse("[happy] পাঠাচ্ছি\n[[WHATSAPP|আম্মু / Ammu|আসছি]]"))
+    }
+
     @Test fun tags() {
         val full = "ঠিক আছে, মনে করিয়ে দেব।\n[[REMIND|স্কুল|কাল সকাল ১০টায়]]"
         assertEquals("ঠিক আছে, মনে করিয়ে দেব।", Actions.visible(full).trim())

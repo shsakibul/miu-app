@@ -76,7 +76,7 @@ class MiuController(private val app: MiuApp) {
 
     fun listen() {
         app.voice.stop()
-        if (busy.value) stop()
+        if (busy.value) { job?.cancel(); busy.value = false; live.value = null }
         app.ear.start(
             onFinal = { send(it, viaVoice = true) },
             onError = { msg -> if (msg != null) toast(msg) },
@@ -85,6 +85,7 @@ class MiuController(private val app: MiuApp) {
 
     fun stop() {
         job?.cancel()
+        app.ear.cancel()
         app.voice.stop()
         busy.value = false
         live.value = null
