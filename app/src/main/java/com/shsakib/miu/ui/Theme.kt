@@ -70,15 +70,14 @@ object Fonts {
     fun get(ctx: Context): FontFamily = family ?: run {
         val f = runCatching {
             val am = ctx.assets
-            val reg = Typeface.createFromAsset(am, "fonts/HindSiliguri-Regular.ttf")
-            val med = runCatching { Typeface.createFromAsset(am, "fonts/HindSiliguri-Medium.ttf") }.getOrDefault(reg)
-            val semi = runCatching { Typeface.createFromAsset(am, "fonts/HindSiliguri-SemiBold.ttf") }.getOrDefault(med)
-            val bold = runCatching { Typeface.createFromAsset(am, "fonts/HindSiliguri-Bold.ttf") }.getOrDefault(semi)
+            am.open("fonts/HindSiliguri-Regular.ttf").close()
+            fun has(n: String) = runCatching { am.open("fonts/$n").close(); true }.getOrDefault(false)
+            fun pick(n: String) = if (has(n)) n else "HindSiliguri-Regular.ttf"
             FontFamily(
-                androidx.compose.ui.text.font.Font(reg, FontWeight.Normal),
-                androidx.compose.ui.text.font.Font(med, FontWeight.Medium),
-                androidx.compose.ui.text.font.Font(semi, FontWeight.SemiBold),
-                androidx.compose.ui.text.font.Font(bold, FontWeight.Bold),
+                androidx.compose.ui.text.font.Font("fonts/HindSiliguri-Regular.ttf", am, FontWeight.Normal),
+                androidx.compose.ui.text.font.Font("fonts/" + pick("HindSiliguri-Medium.ttf"), am, FontWeight.Medium),
+                androidx.compose.ui.text.font.Font("fonts/" + pick("HindSiliguri-SemiBold.ttf"), am, FontWeight.SemiBold),
+                androidx.compose.ui.text.font.Font("fonts/" + pick("HindSiliguri-Bold.ttf"), am, FontWeight.Bold),
             )
         }.getOrDefault(FontFamily.Default)
         family = f; f
