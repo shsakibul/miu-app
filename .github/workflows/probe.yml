@@ -1,0 +1,29 @@
+name: probe-versions
+on:
+  push:
+    paths: ['.github/workflows/probe.yml']
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Latest versions
+        run: |
+          latest() { curl -s "$1" | grep -oP '(?<=<version>)[^<]+' | grep -v -i -E 'alpha|beta|rc|dev|-M' | tail -${2:-3} | tr '\n' ' '; }
+          echo "::warning title=AGP::$(latest https://dl.google.com/android/maven2/com/android/tools/build/gradle/maven-metadata.xml 5)"
+          echo "::warning title=KOTLIN::$(latest https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml 5)"
+          echo "::warning title=LITERTLM::$(latest https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/maven-metadata.xml 8)"
+          echo "::warning title=COMPOSEBOM::$(latest https://dl.google.com/android/maven2/androidx/compose/compose-bom/maven-metadata.xml 3)"
+          echo "::warning title=GRADLE::$(curl -s https://services.gradle.org/versions/current | grep -oP '(?<="version" : ")[^"]+')"
+          echo "::warning title=ACTIVITY::$(latest https://dl.google.com/android/maven2/androidx/activity/activity-compose/maven-metadata.xml 2)"
+          echo "::warning title=LIFECYCLE::$(latest https://dl.google.com/android/maven2/androidx/lifecycle/lifecycle-runtime-compose/maven-metadata.xml 2)"
+          echo "::warning title=CORO::$(latest https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-coroutines-android/maven-metadata.xml 2)"
+          echo "::warning title=SERIAL::$(latest https://repo1.maven.org/maven2/org/jetbrains/kotlinx/kotlinx-serialization-json/maven-metadata.xml 2)"
+          # Kotlin metadata version used by litertlm AAR
+          V=$(latest https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/maven-metadata.xml 1 | tr -d ' ')
+          curl -s -o l.aar "https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/$V/litertlm-android-$V.aar"
+          curl -s -o l.pom "https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/$V/litertlm-android-$V.pom"
+          echo "::warning title=LITERTLM_POM::$(grep -oP '(?<=<artifactId>)[^<]+|(?<=<version>)[^<]+' l.pom | tr '\n' ' ')"
+          unzip -o -q l.aar classes.jar && unzip -o -q classes.jar 'META-INF/*.kotlin_module' -d km || true
+          echo "::warning title=AAR_SIZE::$(ls -la l.aar | awk '{print $5}') minSdk=$(unzip -p l.aar AndroidManifest.xml | grep -oP 'minSdkVersion="\K[0-9]+')"
+          echo "::warning title=HF::$(curl -s -o /dev/null -w '%{http_code}' -L https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm -r 0-10) qwen=$(curl -s -o /dev/null -w '%{http_code}' -L https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm -r 0-10)"
