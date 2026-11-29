@@ -246,7 +246,7 @@ class Overlay(private val ctx: Context) {
         if (root != null) return
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(ctx)) return
         val app = MiuApp.get(ctx)
-        val c = CatSurface(ctx).apply { body = false }
+        val c = CatSurface(ctx).apply { body = false; outfit = app.store.value.settings.outfit }
         val b = TextView(ctx).apply {
             setTextColor(0xFFF2F5FF.toInt()); textSize = 15f; maxWidth = dp(260)
             typeface = runCatching { android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/NotoSansBengali.ttf") }.getOrNull()

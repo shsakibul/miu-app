@@ -37,6 +37,18 @@ data class Reminder(
 @Serializable data class Habit(val id: Long, val name: String, val icon: String = "star", val days: List<String> = emptyList())
 @Serializable data class Countdown(val id: Long, val title: String, val day: Long)
 @Serializable data class Expense(val id: Long, val amount: Int, val what: String, val at: Long)
+@Serializable data class MemoryNote(val id: Long, val day: String, val text: String)
+@Serializable data class MoodEntry(val day: String, val score: Int, val note: String = "")
+@Serializable
+data class Project(
+    val id: Long,
+    val client: String,
+    val work: String,
+    val deadline: Long = 0,
+    val amount: Int = 0,
+    val paid: Int = 0,
+    val done: Boolean = false,
+)
 
 @Serializable
 data class Focus(
@@ -53,6 +65,11 @@ data class Focus(
 data class Settings(
     val geminiKey: String = "",
     val groqKey: String = "",
+    val cerebrasKey: String = "",
+    val openrouterKey: String = "",
+    val mistralKey: String = "",
+    val checkinEnabled: Boolean = true,
+    val outfit: String = "none",
     val geminiModel: String = "gemini-flash-lite-latest",
     val pitch: Float = 1.25f,
     val rate: Float = 1.0f,
@@ -81,6 +98,13 @@ data class Db(
     val habits: List<Habit> = emptyList(),
     val countdowns: List<Countdown> = emptyList(),
     val expenses: List<Expense> = emptyList(),
+    val memories: List<MemoryNote> = emptyList(),
+    val summarizedUpTo: Long = 0,
+    val moods: List<MoodEntry> = emptyList(),
+    val projects: List<Project> = emptyList(),
+    val focusLog: List<String> = emptyList(),
+    val petFedAt: Long = 0,
+    val petLovedAt: Long = 0,
     val focus: Focus = Focus(),
     val settings: Settings = Settings(),
 )
@@ -116,12 +140,12 @@ class Store(private val ctx: Context) {
         runCatching { onChange?.invoke() }
     }
 
-    fun exportJson(): String = json.encodeToString(Db.serializer(), value.copy(settings = value.settings.copy(geminiKey = "", groqKey = "")))
+    fun exportJson(): String = json.encodeToString(Db.serializer(), value.copy(settings = value.settings.copy(geminiKey = "", groqKey = "", cerebrasKey = "", openrouterKey = "", mistralKey = "")))
 
     fun importJson(text: String): Boolean = runCatching {
         val d = json.decodeFromString(Db.serializer(), text)
         val keep = value.settings
-        update { d.copy(settings = d.settings.copy(geminiKey = keep.geminiKey, groqKey = keep.groqKey, onboarded = true)) }
+        update { d.copy(settings = d.settings.copy(geminiKey = keep.geminiKey, groqKey = keep.groqKey, cerebrasKey = keep.cerebrasKey, openrouterKey = keep.openrouterKey, mistralKey = keep.mistralKey, onboarded = true)) }
         true
     }.getOrDefault(false)
 
@@ -171,10 +195,32 @@ class Store(private val ctx: Context) {
     fun addExpense(amount: Int, what: String) = update { it.copy(expenses = (it.expenses + Expense(newId(), amount, what, now())).takeLast(2000)) }
     fun removeExpense(id: Long) = update { d -> d.copy(expenses = d.expenses.filter { it.id != id }) }
 
+    fun addMemory(text: String, upTo: Long) = update { it.copy(memories = (it.memories + MemoryNote(newId(), LocalDate.now().toString(), text)).takeLast(120), summarizedUpTo = upTo) }
+    fun removeMemory(id: Long) = update { d -> d.copy(memories = d.memories.filter { it.id != id }) }
+    fun setMood(score: Int, note: String) = update { d ->
+        val day = LocalDate.now().toString()
+        d.copy(moods = (d.moods.filter { it.day != day } + MoodEntry(day, score.coerceIn(1, 5), note)).takeLast(400))
+    }
+    fun addProject(p: Project) = update { it.copy(projects = it.projects + p) }
+    fun updateProject(p: Project) = update { d -> d.copy(projects = d.projects.map { if (it.id == p.id) p else it }) }
+    fun removeProject(id: Long) = update { d -> d.copy(projects = d.projects.filter { it.id != id }) }
+    fun logFocus() = update { it.copy(focusLog = (it.focusLog + LocalDate.now().toString()).takeLast(1000)) }
+    fun feedPet() = update { it.copy(petFedAt = now()) }
+    fun lovePet() = update { it.copy(petLovedAt = now()) }
+
     fun setFocus(f: Focus) = update { it.copy(focus = f) }
     fun setProfile(p: Profile) = update { it.copy(profile = p) }
     fun setSettings(f: (Settings) -> Settings) = update { it.copy(settings = f(it.settings)) }
 
+}
+
+fun Settings.keyMap() = mapOf(
+    "gemini" to geminiKey, "groq" to groqKey, "cerebras" to cerebrasKey, "openrouter" to openrouterKey, "mistral" to mistralKey,
+)
+
+fun Settings.withKey(id: String, key: String) = when (id) {
+    "gemini" -> copy(geminiKey = key); "groq" -> copy(groqKey = key); "cerebras" -> copy(cerebrasKey = key)
+    "openrouter" -> copy(openrouterKey = key); "mistral" -> copy(mistralKey = key); else -> this
 }
 
 object HabitStats {

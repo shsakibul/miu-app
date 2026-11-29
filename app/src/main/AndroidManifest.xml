@@ -68,6 +68,7 @@
             android:taskAffinity="" />
 
         <receiver android:name=".alarm.AlarmReceiver" android:exported="false" />
+        <receiver android:name=".alarm.ReplyReceiver" android:exported="false" />
         <service
             android:name=".wake.WakeService"
             android:exported="false"

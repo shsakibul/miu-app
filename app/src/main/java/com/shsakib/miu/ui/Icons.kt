@@ -11,6 +11,9 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Cake
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.SentimentSatisfied
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.Forum
@@ -96,6 +99,9 @@ object MiuIcons {
         "volume" -> Icons.AutoMirrored.Rounded.VolumeUp
         "money" -> Icons.Rounded.Payments
         "cake" -> Icons.Rounded.Cake
+        "project" -> Icons.Rounded.Movie
+        "routine" -> Icons.Rounded.School
+        "mood" -> Icons.Rounded.SentimentSatisfied
         else -> Icons.Rounded.Notifications
     }
 }

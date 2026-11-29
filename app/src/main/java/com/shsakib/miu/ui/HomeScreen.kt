@@ -24,6 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,13 +92,31 @@ fun HomeScreen(app: MiuApp, ui: UiActions) {
             Box(Modifier.fillMaxWidth().height(250.dp).pointerInput(Unit) {
                 detectTapGestures(onTap = { ui.askMic() }, onLongPress = { app.miu.pet() })
             }) {
-                CatView(feel, act, level, Modifier.fillMaxSize().padding(top = 8.dp))
+                CatView(feel, act, level, Modifier.fillMaxSize().padding(top = 8.dp), outfit = db.settings.outfit)
                 Box(Modifier.align(Alignment.TopStart).padding(14.dp).clip(RoundedCornerShape(50)).background(Color(0x33000000)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-                    Text(
-                        when (act) { Act.LISTENING -> "● শুনছি"; Act.THINKING -> "● ভাবছি"; Act.TALKING -> "● বলছি"; else -> if (app.miu.hasKey()) "● অনলাইন" else "● API কী নেই" },
-                        color = if (app.miu.hasKey() || act != Act.IDLE) C.cyan else C.coral, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                    )
+                    val dotColor = if (app.miu.hasKey() || act != Act.IDLE) C.cyan else C.coral
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            when (act) { Act.LISTENING -> "শুনছি"; Act.THINKING -> "ভাবছি"; Act.TALKING -> "বলছি"; else -> if (app.miu.hasKey()) "অনলাইন" else "API কী নেই" },
+                            color = dotColor, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
+                // feed & pet
+                Column(Modifier.align(Alignment.TopEnd).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
+                    val hungry = System.currentTimeMillis() - db.petFedAt > 8 * 3_600_000L
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(if (hungry) C.coralGrad else Brush.linearGradient(listOf(Color(0x33000000), Color(0x33000000)))).clickable { app.miu.feed() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Restaurant, "খাওয়াও", tint = Color.White, modifier = Modifier.size(20.dp))
+                    }
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0x33000000)).clickable { app.miu.pet() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Favorite, "আদর করো", tint = C.pink, modifier = Modifier.size(20.dp))
+                    }
+                }
+                if (System.currentTimeMillis() - db.petFedAt > 8 * 3_600_000L)
+                    Text("মিউ-এর খিদে পেয়েছে", color = C.coral, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp))
             }
             val bubble = when {
                 act == Act.LISTENING -> if (heard.isBlank()) "বলো, আমি শুনছি…" else "“$heard”"
@@ -175,7 +196,10 @@ fun HomeScreen(app: MiuApp, ui: UiActions) {
                     Text("২৫:০০", color = C.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
                     Text("আজ ${Bn.bn(if (f.doneDay == LocalDate.now().toString()) f.doneCount else 0)} সেশন", color = C.soft, fontSize = 12.sp)
                     Spacer(Modifier.height(4.dp))
-                    Text("▶ শুরু করো", color = C.coral, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { Focuser.start(app, 25) })
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { Focuser.start(app, 25) }) {
+                        Icon(androidx.compose.material.icons.Icons.Rounded.PlayArrow, null, tint = C.coral, modifier = Modifier.size(18.dp))
+                        Text("শুরু করো", color = C.coral, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }

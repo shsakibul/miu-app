@@ -83,11 +83,11 @@ class MainActivity : ComponentActivity() {
     private val exporter = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) runCatching {
             contentResolver.openOutputStream(uri)!!.use { it.write(app.store.exportJson().toByteArray()) }
-            toast("ব্যাকআপ সেভ হলো ✓")
+            toast("ব্যাকআপ সেভ হলো")
         }.onFailure { toast("সেভ করা গেল না") }
     }
     private val contactsPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) toast("অনুমতি পেয়েছি, এবার আবার বলো ✓")
+        if (ok) toast("অনুমতি পেয়েছি, এবার আবার বলো")
     }
     private val imagePicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -98,7 +98,7 @@ class MainActivity : ComponentActivity() {
     private val importer = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val ok = runCatching { contentResolver.openInputStream(uri)!!.use { it.bufferedReader().readText() } }.getOrNull()?.let { app.store.importJson(it) } ?: false
-            if (ok) { Alarms.rescheduleAll(this); toast("ব্যাকআপ ফিরিয়ে আনা হলো ✓") } else toast("ফাইলটা ঠিক নেই")
+            if (ok) { Alarms.rescheduleAll(this); toast("ব্যাকআপ ফিরিয়ে আনা হলো") } else toast("ফাইলটা ঠিক নেই")
         }
     }
 
@@ -183,7 +183,9 @@ class MainActivity : ComponentActivity() {
                     else -> HabitsScreen(app)
                 }
             }
-            if (!me) BottomBar(t, onTab = { t = it }, onMic = ::askMic, Modifier.align(Alignment.BottomCenter))
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            val imeVisible = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+            if (!me && !imeVisible) BottomBar(t, onTab = { t = it }, onMic = ::askMic, Modifier.align(Alignment.BottomCenter))
         }
     }
 
@@ -245,7 +247,7 @@ class MainActivity : ComponentActivity() {
             app.store.setSettings { it.copy(lat = l.latitude, lon = l.longitude, city = "আমার এলাকা") }
             app.store.value.reminders.filter { it.kind == "prayer" }.forEach { Alarms.remove(this, it.id) }
             Alarms.ensurePrayer(this)
-            toast("এলাকা ঠিক করা হলো ✓")
+            toast("এলাকা ঠিক করা হলো")
         }
         val best = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.PASSIVE_PROVIDER)
             .mapNotNull { p -> runCatching { lm.getLastKnownLocation(p) }.getOrNull() }.maxByOrNull { it.time }

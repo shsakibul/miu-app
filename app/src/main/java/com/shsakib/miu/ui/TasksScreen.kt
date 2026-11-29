@@ -64,7 +64,7 @@ fun TasksScreen(app: MiuApp) {
             Text("কাজ ও মনে রাখা", color = C.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.size(12.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("রিমাইন্ডার", "কাজ", "নোট", "কাউন্টডাউন", "খরচ").forEachIndexed { i, s -> Pill(s, seg == i) { seg = i } }
+                listOf("রিমাইন্ডার", "কাজ", "নোট", "কাউন্টডাউন", "খরচ", "প্রজেক্ট", "রুটিন").forEachIndexed { i, s -> Pill(s, seg == i) { seg = i } }
             }
         }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -138,6 +138,74 @@ fun TasksScreen(app: MiuApp) {
                     if (db.expenses.isEmpty()) item { Empty("মিউকে বলো: “আজ রিকশায় ৫০ টাকা গেল” — হিসাব রেখে দেবে।") }
                     items(db.expenses.asReversed().take(100), key = { it.id }) { e ->
                         Row2(MiuIcons.action("money"), "৳ ${Bn.bn(e.amount)} · ${e.what}", BanglaTime.say(e.at)) { app.store.removeExpense(e.id) }
+                    }
+                }
+                5 -> {
+                    item {
+                        AddBox("ক্লায়েন্ট, কাজ, তারিখ, টাকা — যেমন: রহিম, প্রোমো ভিডিও, ৫ ডিসেম্বর, ৩০০০") { s ->
+                            val parts = s.split(',', '،', '|').map { it.trim() }
+                            val at = parts.getOrNull(2)?.let { BanglaTime.parse(it) }
+                            val amt = Bn.ascii(parts.getOrNull(3).orEmpty()).filter { it.isDigit() }.take(8).toIntOrNull() ?: 0
+                            app.store.addProject(com.shsakib.miu.data.Project(app.store.newId(), parts.getOrElse(0) { s }, parts.getOrElse(1) { "" }, at?.let { BanglaTime.toMillis(it) } ?: 0, amt))
+                            if (at != null) {
+                                var before = at.toLocalDate().minusDays(1).atTime(20, 0)
+                                if (!before.isAfter(java.time.LocalDateTime.now())) before = java.time.LocalDateTime.now().plusMinutes(30)
+                                Alarms.schedule(ctx, app.store.addReminder("আগামীকাল ${parts[0]}-এর কাজের ডেডলাইন", BanglaTime.toMillis(before), false))
+                            }
+                        }
+                    }
+                    val open = db.projects.filter { !it.done }
+                    item {
+                        Glass(Modifier.fillMaxWidth()) {
+                            Label("পাওনা টাকা", C.lime)
+                            Text("৳ ${Bn.bn(open.sumOf { (it.amount - it.paid).coerceAtLeast(0) })}", color = C.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                            Text("চলমান প্রজেক্ট ${Bn.bn(open.size)}টা", color = C.soft, fontSize = 13.sp)
+                        }
+                    }
+                    if (db.projects.isEmpty()) item { Empty("মিউকে বলো: “রহিমের প্রোমো ভিডিও, ৫ ডিসেম্বর ডেডলাইন, ৩০০০ টাকা”") }
+                    items(db.projects.sortedWith(compareBy({ it.done }, { if (it.deadline == 0L) Long.MAX_VALUE else it.deadline })), key = { it.id }) { pr ->
+                        Glass(Modifier.fillMaxWidth(), padding = 12.dp) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconTile(MiuIcons.action("project"), if (pr.done) C.soft else C.lime, 40.dp, 20.dp, 12.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(pr.client + if (pr.work.isNotBlank()) " · ${pr.work}" else "", color = if (pr.done) C.soft else C.text, fontSize = 16.sp, fontWeight = FontWeight.Medium,
+                                        textDecoration = if (pr.done) TextDecoration.LineThrough else null)
+                                    val due = if (pr.deadline > 0) "ডেডলাইন ${BanglaTime.say(pr.deadline)}" else "ডেডলাইন নেই"
+                                    Text(due + if (pr.amount > 0) " · ৳${Bn.bn(pr.paid)}/${Bn.bn(pr.amount)}" else "", color = C.cyan, fontSize = 12.sp)
+                                }
+                                Box(Modifier.size(32.dp).clip(CircleShape).then(if (pr.done) Modifier.background(C.grad) else Modifier.border(2.dp, C.cyan.copy(alpha = 0.6f), CircleShape))
+                                    .clickable { app.store.updateProject(pr.copy(done = !pr.done)) }, contentAlignment = Alignment.Center) {
+                                    if (pr.done) Icon(Icons.Filled.Check, null, tint = C.navy, modifier = Modifier.size(18.dp))
+                                }
+                                Del { app.store.removeProject(pr.id) }
+                            }
+                        }
+                    }
+                }
+                6 -> {
+                    item {
+                        AddBox("যেমন: প্রতি রবিবার সকাল ১০টায় গণিত ক্লাস") { s ->
+                            val at = BanglaTime.parse(s)
+                            if (at == null) Toast.makeText(ctx, "দিন আর সময় লেখো — যেমন “প্রতি রবিবার সকাল ১০টায় গণিত ক্লাস”", Toast.LENGTH_LONG).show()
+                            else {
+                                val r = app.store.addReminder(Rules.title(s), BanglaTime.toMillis(at), false, repeat = "weekly")
+                                Alarms.schedule(ctx, r)
+                            }
+                        }
+                    }
+                    val weekly = db.reminders.filter { !it.done && it.repeat == "weekly" }
+                    if (weekly.isEmpty()) item { Empty("সাপ্তাহিক ক্লাস রুটিন যোগ করো — প্রতি সপ্তাহে ঠিক সময়ে মনে করাবে।") }
+                    val order = listOf(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY, java.time.DayOfWeek.MONDAY, java.time.DayOfWeek.TUESDAY,
+                        java.time.DayOfWeek.WEDNESDAY, java.time.DayOfWeek.THURSDAY, java.time.DayOfWeek.FRIDAY)
+                    order.forEach { dow ->
+                        val list = weekly.filter { BanglaTime.fromMillis(it.at).dayOfWeek == dow }.sortedBy { BanglaTime.fromMillis(it.at).toLocalTime() }
+                        if (list.isNotEmpty()) {
+                            item { Text(Bn.WEEK[dow]!!, color = C.cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp)) }
+                            items(list, key = { it.id }) { r ->
+                                Row2(MiuIcons.action("routine"), r.title, BanglaTime.clock(BanglaTime.fromMillis(r.at))) { Alarms.remove(ctx, r.id) }
+                            }
+                        }
                     }
                 }
                 else -> {

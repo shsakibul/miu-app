@@ -95,7 +95,7 @@ fun MeScreen(app: MiuApp, ui: UiActions, onBack: () -> Unit) {
             Field(rules, { rules = it }, "মিউ-এর নিয়ম (স্কিল)", minLines = 4, hint = "যেমন: রাত ১১টার পর ঘুমাতে বলবে…")
             GradButton("সেভ করো", Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 app.store.setProfile(db.profile.copy(name = name.trim(), callMe = call.trim(), about = about.trim(), rules = rules.trim()))
-                toast("সেভ হলো ✓")
+                toast("সেভ হলো")
             }
         }
 
@@ -111,8 +111,22 @@ fun MeScreen(app: MiuApp, ui: UiActions, onBack: () -> Unit) {
         }
 
         // ---------- AI keys ----------
-        SectionTitle("মিউ-এর মাথা (AI)")
-        ApiKeyCard(app)
+        SectionTitle("মিউ-এর মস্তিষ্ক (AI কী)")
+        BrainKeys(app)
+
+        SectionTitle("মিউ-এর স্মৃতির ডায়েরি")
+        Glass(Modifier.fillMaxWidth()) {
+            if (db.memories.isEmpty()) Text("কথা বলতে থাকো — মিউ নিজেই দিনের গুরুত্বপূর্ণ কথা লিখে রাখবে, কখনো ভুলবে না।", color = C.soft, fontSize = 13.sp)
+            db.memories.asReversed().take(30).forEach { m ->
+                Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 4.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(m.day, color = C.cyan, fontSize = 11.sp)
+                        Text(m.text, color = C.text, fontSize = 13.sp)
+                    }
+                    Del { app.store.removeMemory(m.id) }
+                }
+            }
+        }
 
         // ---------- voice ----------
         SectionTitle("মিউ-এর কণ্ঠ")
@@ -170,6 +184,14 @@ fun MeScreen(app: MiuApp, ui: UiActions, onBack: () -> Unit) {
                         app.store.setSettings { it.copy(morningHour = h, morningMinute = m) }; Alarms.ensureMorning(ctx)
                     }
                 }
+            }
+        }
+
+        // ---------- check-ins ----------
+        SectionTitle("মিউ নিজে থেকে খোঁজ নেবে")
+        Glass(Modifier.fillMaxWidth()) {
+            Toggle("দিনে দুবার বার্তা", "দুপুরে আর রাতে মিউ খোঁজ নেবে — নোটিফিকেশন থেকেই উত্তর দেওয়া যাবে", s.checkinEnabled) { on ->
+                app.store.setSettings { it.copy(checkinEnabled = on) }; Alarms.ensureCheckins(ctx)
             }
         }
 
@@ -242,51 +264,17 @@ fun MeScreen(app: MiuApp, ui: UiActions, onBack: () -> Unit) {
 }
 
 @Composable
-fun ApiKeyCard(app: MiuApp, compact: Boolean = false) {
+fun BrainKeys(app: MiuApp) {
     val db by app.store.db.collectAsState()
     val s = db.settings
-    val scope = rememberCoroutineScope()
-    val uri = LocalUriHandler.current
-    var g by remember { mutableStateOf(s.geminiKey) }
-    var q by remember { mutableStateOf(s.groqKey) }
-    var show by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf("") }
+    Text("যত বেশি কী দেবে, মিউ তত বেশি কথা বলতে পারবে। একটার দিনের সীমা শেষ হলে নিজে থেকেই পরেরটায় চলে যাবে। কী কপি করে ফিরে এলেই নিজে বসে যায়।", color = C.soft, fontSize = 13.sp, modifier = Modifier.padding(bottom = 10.dp))
+    com.shsakib.miu.brain.Providers.all.forEachIndexed { i, p -> ProviderKeyCard(app, p, i) }
     Glass(Modifier.fillMaxWidth()) {
-        Text("প্রথমে Gemini দিয়ে উত্তর দেবে, সীমা শেষ হলে নিজে থেকেই Groq দিয়ে। দুটোই ফ্রি।", color = C.soft, fontSize = 13.sp)
-        OutlinedTextField(
-            g, { g = it.trim() }, label = { Text("Gemini API কী") }, singleLine = true,
-            visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), colors = fieldColors(),
-        )
-        Text("কী বানাও: aistudio.google.com/apikey", color = C.cyan, fontSize = 12.sp,
-            modifier = Modifier.padding(top = 4.dp).clickable { runCatching { uri.openUri("https://aistudio.google.com/apikey") } })
-        OutlinedTextField(
-            q, { q = it.trim() }, label = { Text("Groq API কী (ব্যাকআপ)") }, singleLine = true,
-            visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), colors = fieldColors(),
-        )
-        Text("কী বানাও: console.groq.com/keys", color = C.cyan, fontSize = 12.sp,
-            modifier = Modifier.padding(top = 4.dp).clickable { runCatching { uri.openUri("https://console.groq.com/keys") } })
-        Text(if (show) "কী লুকাও" else "কী দেখাও", color = C.soft, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp).clickable { show = !show })
-        if (!compact) {
-            Text("Gemini মডেল:", color = C.text, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
-            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("দ্রুত", s.geminiModel.contains("lite")) { app.store.setSettings { it.copy(geminiModel = "gemini-flash-lite-latest") } }
-                Pill("বেশি চালাক", !s.geminiModel.contains("lite")) { app.store.setSettings { it.copy(geminiModel = "gemini-flash-latest") } }
-            }
+        Text("Gemini মডেল", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("দ্রুত (দিনে বেশি)", s.geminiModel.contains("lite")) { app.store.setSettings { it.copy(geminiModel = "gemini-flash-lite-latest") } }
+            Pill("বেশি চালাক (দিনে কম)", !s.geminiModel.contains("lite")) { app.store.setSettings { it.copy(geminiModel = "gemini-flash-latest") } }
         }
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GradButton("সেভ ও পরীক্ষা", Modifier.weight(1f)) {
-                app.store.setSettings { it.copy(geminiKey = g.trim(), groqKey = q.trim()) }
-                result = "পরীক্ষা হচ্ছে…"
-                scope.launch {
-                    val a = if (g.isNotBlank()) "Gemini: " + app.miu.testKey("gemini") else ""
-                    val b = if (q.isNotBlank()) "Groq: " + app.miu.testKey("groq") else ""
-                    result = listOf(a, b).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "কোনো কী দেওয়া হয়নি" }
-                }
-            }
-        }
-        if (result.isNotBlank()) Text(result, color = if (result.contains("✗")) C.coral else C.lime, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         Text("কী শুধু তোমার ফোনেই থাকে। কাউকে দেবে না।", color = C.soft, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }

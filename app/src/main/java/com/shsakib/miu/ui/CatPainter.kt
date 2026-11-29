@@ -42,7 +42,7 @@ class CatPainter {
     private val m = Matrix()
     private val r = RectF()
 
-    fun draw(c: Canvas, w: Float, h: Float, feel: Feel, act: Act, t: Float, level: Float, body: Boolean = true, glow: Boolean = true) {
+    fun draw(c: Canvas, w: Float, h: Float, feel: Feel, act: Act, t: Float, level: Float, body: Boolean = true, glow: Boolean = true, outfit: String = "none") {
         val boxH = if (body) 100f else 64f
         val s = min(w / 100f, h / boxH)
         c.save()
@@ -123,6 +123,7 @@ class CatPainter {
         r.set(29.5f - bw, 55f, 29.5f + bw, 59.4f); c.drawOval(r, p)
         r.set(70.5f - bw, 55f, 70.5f + bw, 59.4f); c.drawOval(r, p)
         drawMouth(c, feel, talking, amp)
+        drawOutfit(c, outfit, t)
         c.restore()
 
         drawExtras(c, feel, act, t, level, body)
@@ -363,6 +364,39 @@ class CatPainter {
                 c.drawText("!", 82f, 22f + dy, p); p.isFakeBoldText = false
             }
             else -> {}
+        }
+    }
+
+    private fun drawOutfit(c: Canvas, outfit: String, t: Float) {
+        when (outfit) {
+            "bow" -> {
+                p.color = 0xFFFF6FA3.toInt()
+                tmp.reset(); tmp.moveTo(68f, 27f); tmp.lineTo(61f, 22f); tmp.lineTo(61f, 32f); tmp.close(); c.drawPath(tmp, p)
+                tmp.reset(); tmp.moveTo(68f, 27f); tmp.lineTo(75f, 22f); tmp.lineTo(75f, 32f); tmp.close(); c.drawPath(tmp, p)
+                p.color = 0xFFFF9CC6.toInt(); c.drawCircle(68f, 27f, 2.2f, p)
+            }
+            "glasses" -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = 1.8f; p.color = 0xFF1A2050.toInt(); p.strokeCap = Paint.Cap.ROUND
+                c.drawCircle(35.5f, 43.8f, 13.2f, p); c.drawCircle(64.5f, 43.8f, 13.2f, p)
+                c.drawLine(48.7f, 42.5f, 51.3f, 42.5f, p)
+                c.drawLine(22.3f, 42f, 18.5f, 40f, p); c.drawLine(77.7f, 42f, 81.5f, 40f, p)
+                p.style = Paint.Style.FILL
+                p.color = 0x22FFFFFF; c.drawCircle(31f, 39f, 3f, p); c.drawCircle(60f, 39f, 3f, p)
+            }
+            "hat" -> {
+                tmp.reset(); tmp.moveTo(31f, 29f); tmp.cubicTo(32f, 10f, 68f, 10f, 69f, 29f); tmp.close()
+                p.color = 0xFFFF7A6B.toInt(); c.drawPath(tmp, p)
+                p.color = 0x33FFFFFF; r.set(37f, 15f, 47f, 22f); c.drawOval(r, p)
+                p.color = 0xFFF4F7FF.toInt(); r.set(29f, 25.5f, 71f, 31f); c.drawRoundRect(r, 2.7f, 2.7f, p)
+                c.drawCircle(50f, 11f + sin(t * 3f) * 0.4f, 3.4f, p)
+            }
+            "headphones" -> {
+                p.style = Paint.Style.STROKE; p.strokeWidth = 3.6f; p.color = 0xFF2A2D45.toInt(); p.strokeCap = Paint.Cap.ROUND
+                r.set(17f, 6f, 83f, 70f); c.drawArc(r, 195f, 150f, false, p)
+                p.style = Paint.Style.FILL
+                p.color = 0xFF2A2D45.toInt(); r.set(12f, 35f, 22f, 51f); c.drawRoundRect(r, 4f, 4f, p); r.set(78f, 35f, 88f, 51f); c.drawRoundRect(r, 4f, 4f, p)
+                p.color = 0xFFFF8FB1.toInt(); r.set(14f, 38f, 20f, 48f); c.drawRoundRect(r, 3f, 3f, p); r.set(80f, 38f, 86f, 48f); c.drawRoundRect(r, 3f, 3f, p)
+            }
         }
     }
 

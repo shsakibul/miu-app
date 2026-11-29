@@ -7,6 +7,8 @@ import com.shsakib.miu.brain.Action
 import com.shsakib.miu.brain.Actions
 import com.shsakib.miu.brain.ApiError
 import com.shsakib.miu.brain.BanglaTime
+import com.shsakib.miu.brain.Bn
+import com.shsakib.miu.data.keyMap
 import com.shsakib.miu.brain.CloudBrain
 import com.shsakib.miu.brain.Feel
 import com.shsakib.miu.brain.Msg
@@ -61,7 +63,10 @@ class MiuController(private val app: MiuApp) {
         }
     }.stateIn(scope, SharingStarted.Eagerly, Act.IDLE)
 
-    fun hasKey() = store.value.settings.let { it.geminiKey.isNotBlank() || it.groqKey.isNotBlank() }
+    fun hasKey() = store.value.settings.keyMap().values.any { it.isNotBlank() }
+    private fun keys() = store.value.settings.let { CloudBrain.Keys(it.keyMap(), it.geminiModel) }
+    @Volatile private var silent = false
+    private var memJob: Job? = null
 
     fun setFeel(f: Feel, holdMs: Long = 9000) {
         feelJob?.cancel()
@@ -100,17 +105,30 @@ class MiuController(private val app: MiuApp) {
     /** Long-press on Miu = a little pat on the head. */
     fun pet() {
         if (busy.value) return
+        store.lovePet()
         setFeel(listOf(Feel.LOVE, Feel.SHY, Feel.HAPPY).random(), 3500)
         val s = store.value.settings
         app.voice.stop()
         app.voice.speak(listOf("মিয়াও! আরও আদর করো।", "হিহি, সুড়সুড়ি লাগে!", "তোমাকে খুব ভালোবাসি!", "প্রররর… আরাম লাগছে!", "আমি তোমার পাশেই আছি।").random(), s.pitch, s.rate)
     }
 
-    fun send(raw: String, viaVoice: Boolean = false) {
+    /** Feed Miu (from the home screen). */
+    fun feed() {
+        store.feedPet()
+        setFeel(Feel.HAPPY, 3500)
+        val s = store.value.settings
+        app.voice.stop()
+        app.voice.speak(listOf("ইয়াম ইয়াম! খুব মজা, ধন্যবাদ!", "আহা, পেট ভরে গেল! তুমি সবচেয়ে ভালো।", "মিয়াও! এবার আমি একদম চাঙ্গা!").random(), s.pitch, s.rate)
+    }
+
+    fun hungry() = System.currentTimeMillis() - store.value.petFedAt > 8 * 3_600_000L
+
+    fun send(raw: String, viaVoice: Boolean = false, quiet: Boolean = false) {
         val text = raw.trim()
         if (text.isEmpty()) return
         if (busy.value) stop()
         app.voice.stop()
+        silent = quiet
         lastWasVoice = viaVoice
         job = scope.launch {
             busy.value = true
@@ -127,7 +145,9 @@ class MiuController(private val app: MiuApp) {
             } finally {
                 busy.value = false
                 live.value = null
+                silent = false
             }
+            maybeRememberDay()
             autoListen()
         }
     }
@@ -147,15 +167,27 @@ class MiuController(private val app: MiuApp) {
         if (!hasKey()) { offline(text, now); return }
 
         var extra = ""
+        live.value = ""
         if (Rules.wantsWeather(text)) {
-            live.value = ""
             val s = store.value.settings
-            Weather.get(s.lat, s.lon)?.let { extra = "Weather now: " + it.sentence(s.city) }
+            Weather.get(s.lat, s.lon)?.let { extra += "Weather now: " + it.sentence(s.city) + "\n" }
         }
+        if (Rules.wantsRecall(text)) recall(text)?.let { extra += "From older conversations:\n$it\n" }
+        if (hungry()) extra += "Miu has not been fed for a long time (a little hungry).\n"
 
         var hist = Prompt.history(store.value, now)
         if (image != null && hist.isNotEmpty()) hist = hist.dropLast(1) + hist.last().copy(imageB64 = image)
-        val full = streamReply(Prompt.system(store.value, extra), hist)
+        var full = ""
+        if (image == null && Rules.needsSearch(text)) {
+            // Look it up on the web first (Google Search via Gemini, or Groq's web search).
+            full = runCatching { streamReply(Prompt.system(store.value, extra + "Use web search to answer with current, correct facts. Keep it short.\n"), hist, search = true) }
+                .getOrElse { e -> if (e is CancellationException) throw e; "" }
+            if (Actions.visible(full).isBlank()) {
+                WebSearch.lookup(text)?.let { extra += "Wikipedia: $it\n" }
+                full = ""
+            }
+        }
+        if (full.isBlank()) full = streamReply(Prompt.system(store.value, extra), hist)
         val visible = Actions.visible(full).trim()
         if (visible.isNotEmpty()) { store.addChat("miu", visible); lastReply.value = visible }
 
@@ -164,23 +196,23 @@ class MiuController(private val app: MiuApp) {
         for (a in actions.take(3)) execute(a, text, now)
     }
 
-    private suspend fun streamReply(system: String, history: List<Msg>): String {
+    private suspend fun streamReply(system: String, history: List<Msg>, search: Boolean = false): String {
         val s = store.value.settings
         var full = ""
         var spoken = 0
         var feelSet = false
         live.value = ""
-        brain.stream(CloudBrain.Keys(s.geminiKey, s.groqKey, s.geminiModel), system, history).collect { d ->
+        brain.stream(keys(), system, history, search).collect { d ->
             full += d
             if (!feelSet && full.length > 12) { feelSet = true; Actions.feel(full)?.let { setFeel(it) } }
             val vis = Actions.visible(full)
             live.value = vis
             val cut = lastBoundary(vis, spoken)
-            if (cut > spoken) { app.voice.speak(vis.substring(spoken, cut), s.pitch, s.rate); spoken = cut }
+            if (cut > spoken) { if (!silent) app.voice.speak(vis.substring(spoken, cut), s.pitch, s.rate); spoken = cut }
         }
         if (!feelSet) Actions.feel(full)?.let { setFeel(it) }
         val vis = Actions.visible(full)
-        if (vis.length > spoken) app.voice.speak(vis.substring(spoken), s.pitch, s.rate)
+        if (vis.length > spoken && !silent) app.voice.speak(vis.substring(spoken), s.pitch, s.rate)
         return full
     }
 
@@ -264,6 +296,23 @@ class MiuController(private val app: MiuApp) {
                     act("cake::${a.who}-এর জন্মদিন: ${com.shsakib.miu.brain.Bn.bn(day.dayOfMonth)} ${com.shsakib.miu.brain.Bn.MONTHS[day.monthValue - 1]} (প্রতি বছর মনে করাব)")
                 }
             }
+            is Action.Mood -> { store.setMood(a.score, a.note); act("mood::আজকের মন: ${Bn.bn(a.score)}/৫" + if (a.note.isNotBlank()) " — ${a.note}" else "") }
+            is Action.Project -> {
+                val at = BanglaTime.parse(a.whenText, now)
+                val p = com.shsakib.miu.data.Project(store.newId(), a.client, a.work, at?.let { BanglaTime.toMillis(it) } ?: 0, a.amount)
+                store.addProject(p)
+                if (at != null) {
+                    var before = at.toLocalDate().minusDays(1).atTime(20, 0)
+                    if (!before.isAfter(now)) before = now.plusMinutes(30)
+                    Alarms.schedule(app, store.addReminder("আগামীকাল ${a.client}-এর কাজের ডেডলাইন: ${a.work}", BanglaTime.toMillis(before), false))
+                }
+                act("project::প্রজেক্ট: ${a.client} — ${a.work}" + (at?.let { ", ডেডলাইন ${BanglaTime.say(it)}" } ?: ""))
+            }
+            is Action.Paid -> {
+                val p = store.value.projects.filter { !it.done }.firstOrNull { it.client.contains(a.client) || a.client.contains(it.client) }
+                if (p != null) { store.updateProject(p.copy(paid = p.paid + a.amount)); act("money::${p.client} দিয়েছে ${Bn.bn(a.amount)} টাকা") }
+                else say("${a.client} নামে কোনো প্রজেক্ট খুঁজে পেলাম না।")
+            }
         }
         MiuWidget.refresh(app)
     }
@@ -285,7 +334,7 @@ class MiuController(private val app: MiuApp) {
         val rep = when (repeat) { "daily" -> " (প্রতিদিন)"; "weekly" -> " (প্রতি সপ্তাহে)"; else -> "" }
         act((if (alarm) "alarm::অ্যালার্ম: " else "remind::রিমাইন্ডার: $title — ") + BanglaTime.say(at) + rep)
         val s = store.value.settings
-        app.voice.speak("${if (repeat == "daily") "প্রতিদিন " else ""}${BanglaTime.sayAt(at)} সেট করে দিলাম।", s.pitch, s.rate)
+        if (!silent) app.voice.speak("${if (repeat == "daily") "প্রতিদিন " else ""}${BanglaTime.sayAt(at)} সেট করে দিলাম।", s.pitch, s.rate)
         setFeel(Feel.HAPPY, 3000)
         MiuWidget.refresh(app)
     }
@@ -314,7 +363,7 @@ class MiuController(private val app: MiuApp) {
         store.addChat("miu", text)
         lastReply.value = text
         val s = store.value.settings
-        app.voice.speak(text, s.pitch, s.rate)
+        if (!silent) app.voice.speak(text, s.pitch, s.rate)
     }
 
     private fun act(text: String) = store.addChat("act", text)
@@ -327,9 +376,40 @@ class MiuController(private val app: MiuApp) {
         if (!busy.value && !app.ear.listening.value) listen()
     }
 
-    suspend fun testKey(provider: String): String {
-        val s = store.value.settings
-        return brain.test(provider, CloudBrain.Keys(s.geminiKey, s.groqKey, s.geminiModel))
+    suspend fun testKey(provider: String, key: String) = brain.test(provider, key)
+
+    /** Searches older chats (beyond the recent ones the AI already sees) for a "মনে আছে?" question. */
+    private fun recall(q: String): String? {
+        val words = Bn.nukta(q).split(Regex("[\\s,।?!]+")).filter { it.length >= 3 }
+            .filterNot { it in setOf("মনে", "আছে", "তোমার", "আমার", "বলেছিলাম", "আগে", "কথা", "সেদিন", "গতকাল") }
+        if (words.isEmpty()) return null
+        val old = store.value.chats.filter { it.role == "user" || it.role == "miu" }.dropLast(16)
+        val hits = old.map { c -> c to words.count { w -> Bn.nukta(c.text).contains(w) } }.filter { it.second > 0 }
+            .sortedByDescending { it.second }.take(8).map { it.first }.sortedBy { it.at }
+        if (hits.isEmpty()) return null
+        return hits.joinToString("\n") { "[${BanglaTime.fromMillis(it.at).toLocalDate()}] ${if (it.role == "user") "Owner" else "Miu"}: ${it.text.take(160)}" }
+    }
+
+    /** Every so often Miu writes a short diary of the conversation, so she never forgets the past. */
+    private fun maybeRememberDay() {
+        if (memJob?.isActive == true || !hasKey()) return
+        val d = store.value
+        val fresh = d.chats.filter { it.id > d.summarizedUpTo && (it.role == "user" || it.role == "miu") }
+        val lastDay = fresh.firstOrNull()?.let { BanglaTime.fromMillis(it.at).toLocalDate() }
+        val enough = fresh.size >= 24 || (fresh.size >= 6 && lastDay != null && lastDay.isBefore(LocalDate.now()))
+        if (!enough) return
+        val chunk = fresh.take(60)
+        memJob = scope.launch {
+            val talk = chunk.joinToString("\n") { (if (it.role == "user") "Owner: " else "Miu: ") + it.text.take(220) }
+            val sum = runCatching {
+                brain.complete(
+                    keys(),
+                    "You keep Miu's memory diary. Write 2-5 very short Bengali lines (each starting with '- ') with the important facts, events, feelings, decisions and future plans/dates from this conversation. No small talk. No commands.",
+                    talk,
+                )
+            }.getOrNull()?.let { Actions.visible(it).trim() }
+            if (!sum.isNullOrBlank()) store.addMemory(sum.take(700), chunk.last().id)
+        }
     }
 
     private fun toast(msg: String) = Toast.makeText(app, msg, Toast.LENGTH_LONG).show()

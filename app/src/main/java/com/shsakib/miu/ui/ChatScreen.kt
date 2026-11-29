@@ -65,10 +65,12 @@ fun ChatScreen(app: MiuApp, ui: UiActions) {
         if (n > 0) list.scrollToItem(n - 1)
     }
 
-    Column(Modifier.fillMaxSize().imePadding().padding(bottom = 96.dp)) {
+    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+    val imeVisible = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    Column(Modifier.fillMaxSize().imePadding().padding(bottom = if (imeVisible) 6.dp else 96.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(64.dp).clip(CircleShape).background(C.card2).border(1.dp, C.line, CircleShape)) {
-                CatView(feel, act, level, Modifier.fillMaxSize(), body = false, glow = false)
+                CatView(feel, act, level, Modifier.fillMaxSize(), body = false, glow = false, outfit = db.settings.outfit)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -82,7 +84,7 @@ fun ChatScreen(app: MiuApp, ui: UiActions) {
                     color = C.cyan, fontSize = 13.sp, maxLines = 1,
                 )
             }
-            Pill(if (db.settings.autoListen) "আড্ডা ✓" else "আড্ডা মোড", db.settings.autoListen) {
+            Pill(if (db.settings.autoListen) "আড্ডা চালু" else "আড্ডা মোড", db.settings.autoListen) {
                 app.store.setSettings { it.copy(autoListen = !it.autoListen) }
             }
             if (busy) Box(Modifier.padding(start = 6.dp).size(36.dp).clip(CircleShape).background(C.card2).clickable { app.miu.stop() }, contentAlignment = Alignment.Center) {

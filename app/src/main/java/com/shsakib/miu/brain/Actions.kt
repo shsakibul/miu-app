@@ -22,13 +22,16 @@ sealed interface Action {
     data class Volume(val how: String) : Action
     data class Expense(val amount: Int, val what: String) : Action
     data class Birthday(val who: String, val whenText: String) : Action
+    data class Mood(val score: Int, val note: String) : Action
+    data class Project(val client: String, val work: String, val whenText: String, val amount: Int) : Action
+    data class Paid(val client: String, val amount: Int) : Action
 }
 
 enum class Feel { NORMAL, HAPPY, LOVE, SAD, ANGRY, SURPRISED, SHY, SLEEPY }
 
 object Actions {
     private val TAG = Regex(
-        "\\[\\[\\s*(REMIND|ALARM|NOTE|TASK|DONE|HABIT|COUNTDOWN|FOCUS|REMEMBER|SEARCH|OPEN|CALL|WHATSAPP|PLAY|TORCH|VOLUME|EXPENSE|BIRTHDAY)\\s*\\|([^\\]\\n]*)(?:\\]\\]|$)",
+        "\\[\\[\\s*(REMIND|ALARM|NOTE|TASK|DONE|HABIT|COUNTDOWN|FOCUS|REMEMBER|SEARCH|OPEN|CALL|WHATSAPP|PLAY|TORCH|VOLUME|EXPENSE|BIRTHDAY|MOOD|PROJECT|PAID)\\s*\\|([^\\]\\n]*)(?:\\]\\]|$)",
         setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
     )
     private val FEEL = Regex("^\\s*\\[\\s*(happy|love|sad|angry|surprised|shy|sleepy|normal)\\s*\\]\\s*", RegexOption.IGNORE_CASE)
@@ -56,6 +59,11 @@ object Actions {
             "VOLUME" -> Action.Volume(a0)
             "EXPENSE" -> Bn.ascii(a0).filter { it.isDigit() }.take(7).toIntOrNull()?.let { Action.Expense(it, a1.ifBlank { "খরচ" }) }
             "BIRTHDAY" -> a0.takeIf { it.isNotBlank() }?.let { Action.Birthday(it, a1) }
+            "MOOD" -> Bn.ascii(a0).filter { it.isDigit() }.take(1).toIntOrNull()?.let { Action.Mood(it.coerceIn(1, 5), a1) }
+            "PROJECT" -> a0.takeIf { it.isNotBlank() }?.let {
+                Action.Project(it, a1, args.getOrElse(2) { "" }, Bn.ascii(args.getOrElse(3) { "" }).filter { c -> c.isDigit() }.take(8).toIntOrNull() ?: 0)
+            }
+            "PAID" -> a0.takeIf { it.isNotBlank() }?.let { Action.Paid(it, Bn.ascii(a1).filter { c -> c.isDigit() }.take(8).toIntOrNull() ?: 0) }
             else -> null
         }
     }.toList()
@@ -129,6 +137,19 @@ object Rules {
         }
         return null
     }
+
+    /** Questions about facts, news, prices, scores… — worth a web search. */
+    fun needsSearch(text: String): Boolean {
+        val t = Bn.norm(text)
+        if (t.length < 8) return false
+        val q = has(t, "কে ", "কী ", "কি ", "কত", "কবে", "কোথায়", "কোন", "কেন", "কিভাবে", "কীভাবে", "?", "who", "what", "when", "where", "how")
+        val fresh = has(t, "খবর", "আজকের", "সর্বশেষ", "এখন", "বর্তমান", "দাম", "স্কোর", "ম্যাচ", "খেলা", "ফলাফল", "রেজাল্ট", "নির্বাচন", "প্রেসিডেন্ট", "প্রধানমন্ত্রী", "রাজধানী", "জনসংখ্যা", "সার্চ", "গুগল", "খুঁজে", "তথ্য", "news", "price", "latest", "search")
+        val personal = has(t, "আমার", "আমাকে", "তুমি", "তোমার", "তোমাকে", "মনে করিয়ে", "নোট", "অ্যালার্ম", "টাইমার")
+        return fresh || (q && !personal && has(t, "সম্পর্কে", "মানে", "অর্থ", "ইতিহাস", "কোম্পানি", "দেশ", "শহর", "বিজ্ঞানী", "আবিষ্কার"))
+    }
+
+    /** "মনে আছে…?", "আগে বলেছিলাম…" — look in older chats. */
+    fun wantsRecall(text: String) = has(Bn.norm(text), "মনে আছে", "মনে পড়ে", "আগে বলেছিলাম", "আগে বলছিলাম", "বলেছিলাম", "গতকাল", "সেদিন", "গত সপ্তাহে", "আগের দিন", "remember")
 
     fun wantsWeather(text: String) = has(Bn.norm(text), "আবহাওয়া", "বৃষ্টি", "গরম", "ঠান্ডা", "শীত", "তাপমাত্রা", "রোদ", "ছাতা", "weather")
 

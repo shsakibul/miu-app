@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -110,7 +111,7 @@ fun MiuTheme(content: @Composable () -> Unit) {
 
 /** Miu, animated. */
 @Composable
-fun CatView(feel: Feel, act: Act, level: Float, modifier: Modifier = Modifier, body: Boolean = true, glow: Boolean = true) {
+fun CatView(feel: Feel, act: Act, level: Float, modifier: Modifier = Modifier, body: Boolean = true, glow: Boolean = true, outfit: String = "none") {
     val painter = remember { CatPainter() }
     var t by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
@@ -119,7 +120,7 @@ fun CatView(feel: Feel, act: Act, level: Float, modifier: Modifier = Modifier, b
     }
     Canvas(modifier) {
         val tt = t
-        drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, feel, act, tt, level, body, glow) }
+        drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, feel, act, tt, level, body, glow, outfit) }
     }
 }
 
@@ -129,10 +130,11 @@ class CatSurface(ctx: Context) : View(ctx) {
     var act = Act.IDLE
     var level = 0f
     var body = true
+    var outfit = "none"
     private val painter = CatPainter()
     private val start = SystemClock.uptimeMillis()
     override fun onDraw(canvas: android.graphics.Canvas) {
-        painter.draw(canvas, width.toFloat(), height.toFloat(), feel, act, (SystemClock.uptimeMillis() - start) / 1000f, level, body)
+        painter.draw(canvas, width.toFloat(), height.toFloat(), feel, act, (SystemClock.uptimeMillis() - start) / 1000f, level, body, true, outfit)
         postInvalidateOnAnimation()
     }
 }
@@ -169,12 +171,18 @@ fun Pill(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun GradButton(text: String, modifier: Modifier = Modifier, coral: Boolean = false, onClick: () -> Unit) {
+fun GradButton(text: String, modifier: Modifier = Modifier, coral: Boolean = false, icon: androidx.compose.ui.graphics.vector.ImageVector? = null, onClick: () -> Unit) {
+    val fg = if (coral) Color.White else C.navy
     Box(
         modifier.clip(RoundedCornerShape(50)).background(if (coral) C.coralGrad else C.grad).clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, color = if (coral) Color.White else C.navy, fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) { androidx.compose.material3.Icon(icon, null, tint = fg, modifier = Modifier.padding(end = 6.dp).size(20.dp)) }
+            Text(text, color = fg, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
+    }
 }
 
 @Composable

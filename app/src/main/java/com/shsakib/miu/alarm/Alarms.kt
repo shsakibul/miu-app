@@ -82,7 +82,7 @@ object Alarms {
         // Repeating reminders whose time passed while the phone was off move to their next time.
         app.store.value.reminders.filter { !it.done && it.at <= now && it.repeat != "none" }.forEach { app.store.replaceReminder(it.copy(at = nextAt(it.at, it.repeat))) }
         app.store.value.reminders.forEach { schedule(ctx, it) }
-        ensurePrayer(ctx); ensureMorning(ctx); ensureWater(ctx)
+        ensurePrayer(ctx); ensureMorning(ctx); ensureWater(ctx); ensureCheckins(ctx)
     }
 
     fun nextAt(at: Long, repeat: String): Long {
@@ -127,6 +127,21 @@ object Alarms {
             var at = LocalDate.now().atTime(h, 0)
             if (!at.isAfter(LocalDateTime.now())) at = at.plusDays(1)
             schedule(ctx, app.store.addReminder("পানি খাওয়ার সময়", BanglaTime.toMillis(at), false, kind = "water", repeat = "daily"))
+        }
+    }
+
+    /** Miu checks in on her own twice a day (lunch and night) — you can reply from the notification. */
+    fun ensureCheckins(ctx: Context) {
+        val app = MiuApp.get(ctx)
+        val on = app.store.value.settings.checkinEnabled
+        val existing = app.store.value.reminders.filter { it.kind == "checkin" }
+        if (on && existing.size == 2) return
+        existing.forEach { remove(ctx, it.id) }
+        if (!on) return
+        for ((h, m, tag) in listOf(Triple(13, 30, "noon"), Triple(21, 30, "night"))) {
+            var at = LocalDate.now().atTime(h, m)
+            if (!at.isAfter(LocalDateTime.now())) at = at.plusDays(1)
+            schedule(ctx, app.store.addReminder(tag, BanglaTime.toMillis(at), false, kind = "checkin", repeat = "daily"))
         }
     }
 
@@ -193,6 +208,7 @@ class AlarmReceiver : BroadcastReceiver() {
             app.store.replaceReminder(next)
             Alarms.schedule(ctx, next)
         } else app.store.markFired(id)
+        if (r.kind == "checkin") { CheckIn.post(ctx, r.title); MiuWidget.refresh(ctx); return }
         when (r.kind) {
             "prayer" -> Alarms.ensurePrayer(ctx)
             "focus" -> {
@@ -200,6 +216,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val today = LocalDate.now().toString()
                 val count = if (r.title.contains("বিরতি")) f.doneCount else (if (f.doneDay == today) f.doneCount + 1 else 1)
                 app.store.setFocus(f.copy(endAt = 0, pausedLeftMs = 0, reminderId = 0, doneDay = today, doneCount = count))
+                if (!r.title.contains("বিরতি")) app.store.logFocus()
             }
         }
         Alarms.ring(ctx, r)
