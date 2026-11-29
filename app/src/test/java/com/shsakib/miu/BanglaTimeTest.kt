@@ -78,6 +78,22 @@ class BanglaTimeTest {
         org.junit.Assert.assertTrue(r!!.contains("সাকিব"))
     }
 
+    @Test fun keyDetect() {
+        assertEquals("groq", com.shsakib.miu.brain.Providers.detect("gsk_abcdefghijklmnopqrstuvwxyz123456")?.id)
+        assertEquals("gemini", com.shsakib.miu.brain.Providers.detect("AQ.Ab8RN6Jabcdefghijklmnopqrstuvwxyz")?.id)
+        assertEquals("openrouter", com.shsakib.miu.brain.Providers.detect("sk-or-v1-abcdefghijklmnopqrstuvwxyz0123")?.id)
+        assertEquals("cerebras", com.shsakib.miu.brain.Providers.detect("csk-abcdefghijklmnopqrstuvwxyz012345")?.id)
+        assertNull(com.shsakib.miu.brain.Providers.detect("হ্যালো কেমন আছো"))
+    }
+
+    @Test fun searchHeuristic() {
+        org.junit.Assert.assertTrue(Rules.needsSearch("আজকের খবর কী?"))
+        org.junit.Assert.assertFalse(Rules.needsSearch("তুমি কেমন আছো?"))
+    }
+
+    @Test fun projectTag() = assertEquals(listOf(Action.Project("রহিম", "প্রোমো ভিডিও", "৫ ডিসেম্বর", 3000)),
+        Actions.parse("[happy] রাখলাম\n[[PROJECT|রহিম|প্রোমো ভিডিও|৫ ডিসেম্বর|৩০০০]]"))
+
     @Test fun tags() {
         val full = "ঠিক আছে, মনে করিয়ে দেব।\n[[REMIND|স্কুল|কাল সকাল ১০টায়]]"
         assertEquals("ঠিক আছে, মনে করিয়ে দেব।", Actions.visible(full).trim())
