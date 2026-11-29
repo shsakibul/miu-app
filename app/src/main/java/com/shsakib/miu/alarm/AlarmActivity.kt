@@ -34,6 +34,7 @@ import com.shsakib.miu.brain.Bn
 import com.shsakib.miu.brain.Feel
 import com.shsakib.miu.brain.Weather
 import com.shsakib.miu.data.HabitStats
+import com.shsakib.miu.data.look
 import com.shsakib.miu.ui.Act
 import com.shsakib.miu.ui.C
 import com.shsakib.miu.ui.CatView
@@ -86,7 +87,7 @@ class AlarmActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.Center,
                 ) {
                     CatView(if (kind == "morning" || kind == "focus") Feel.HAPPY else Feel.SURPRISED, if (speaking) Act.TALKING else Act.IDLE, 0f,
-                        Modifier.fillMaxWidth().height(260.dp))
+                        Modifier.fillMaxWidth().height(260.dp), look = app.store.value.settings.look())
                     Spacer(Modifier.height(16.dp))
                     Text(time, color = C.cyan, fontSize = 60.sp, fontWeight = FontWeight.Bold)
                     Text(title, color = C.text, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)

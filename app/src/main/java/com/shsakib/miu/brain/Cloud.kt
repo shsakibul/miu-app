@@ -43,23 +43,23 @@ object Providers {
             steps = "১. Google দিয়ে সাইন ইন করো\n২. “Create API Key” চাপো, যেকোনো নাম দাও\n৩. কী কপি করো (একবারই দেখায়)\n৪. মিউ-তে ফিরে এসো",
         ),
         Provider(
-            "cerebras", "Cerebras", "https://cloud.cerebras.ai/platform", "https://api.cerebras.ai/v1",
-            listOf("llama-3.3-70b", "gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507", "llama3.1-8b"),
-            keyLooksLike = Regex("^csk-[0-9A-Za-z]{20,}$"),
-            steps = "১. Google দিয়ে সাইন আপ করো\n২. বাঁ পাশের “API Keys” খোলো\n৩. “Generate API Key” চাপো, কপি করো\n৪. মিউ-তে ফিরে এসো",
+            "nvidia", "NVIDIA", "https://build.nvidia.com/settings/api-keys", "https://integrate.api.nvidia.com/v1",
+            listOf("meta/llama-3.3-70b-instruct", "deepseek-ai/deepseek-v3.1", "qwen/qwen3-235b-a22b", "openai/gpt-oss-120b", "meta/llama-4-maverick-17b-128e-instruct"),
+            keyLooksLike = Regex("^nvapi-[0-9A-Za-z_\\-]{20,}$"),
+            steps = "১. “Log in / Sign up” — Google দিয়ে অ্যাকাউন্ট খোলো\n২. “Generate API Key” চাপো\n৩. “nvapi-” দিয়ে শুরু হওয়া কী কপি করো\n৪. মিউ-তে ফিরে এসো",
+        ),
+        Provider(
+            "cohere", "Cohere", "https://dashboard.cohere.com/api-keys", "https://api.cohere.ai/compatibility/v1",
+            listOf("command-a-03-2025", "command-r-plus-08-2024", "command-r7b-12-2024"),
+            keyLooksLike = Regex("^[0-9A-Za-z]{40}$"),
+            steps = "১. Google দিয়ে সাইন আপ করো\n২. “API Keys” পেজে ফ্রি “Trial key” থাকে, পাশের কপি বাটনে চাপো\n৩. মিউ-তে ফিরে এসো",
         ),
         Provider(
             "openrouter", "OpenRouter", "https://openrouter.ai/settings/keys", "https://openrouter.ai/api/v1",
             listOf("meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free", "deepseek/deepseek-chat-v3-0324:free", "qwen/qwen3-235b-a22b:free"),
             freeOnly = true,
             keyLooksLike = Regex("^sk-or-[0-9A-Za-z\\-]{20,}$"),
-            steps = "১. Google দিয়ে সাইন ইন করো\n২. “Create API Key” চাপো\n৩. কী কপি করো\n৪. মিউ-তে ফিরে এসো",
-        ),
-        Provider(
-            "mistral", "Mistral", "https://console.mistral.ai/api-keys", "https://api.mistral.ai/v1",
-            listOf("mistral-small-latest", "mistral-medium-latest", "open-mistral-nemo"),
-            keyLooksLike = Regex("^[0-9A-Za-z]{32}$"),
-            steps = "১. Google দিয়ে সাইন আপ করো, ফ্রি “Experiment” প্ল্যান বেছে নাও\n২. “Create new key” চাপো\n৩. কী কপি করো\n৪. মিউ-তে ফিরে এসো",
+            steps = "১. Google দিয়ে সাইন ইন করো\n২. “Create API Key” চাপো\n৩. কী কপি করো\n৪. মিউ-তে ফিরে এসো\n(এখানে দিনে অল্প কিছু ফ্রি উত্তর পাওয়া যায়)",
         ),
     )
 

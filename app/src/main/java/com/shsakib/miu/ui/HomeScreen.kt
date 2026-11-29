@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.HourglassTop
@@ -54,6 +55,7 @@ import com.shsakib.miu.brain.Bn
 import com.shsakib.miu.brain.Prayer
 import com.shsakib.miu.brain.Weather
 import com.shsakib.miu.data.HabitStats
+import com.shsakib.miu.data.look
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -81,6 +83,11 @@ fun HomeScreen(app: MiuApp, ui: UiActions) {
                 Text("$greet, $call", color = C.text, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(
+                Modifier.size(42.dp).clip(CircleShape).background(C.card2).border(1.dp, C.line, CircleShape).clickable { ui.openMe() },
+                contentAlignment = Alignment.Center,
+            ) { Icon(androidx.compose.material.icons.Icons.Rounded.Settings, "সেটিংস", tint = C.text, modifier = Modifier.size(22.dp)) }
+            Spacer(Modifier.width(8.dp))
+            Box(
                 Modifier.size(46.dp).clip(CircleShape).background(C.card2).border(1.5.dp, C.cyan.copy(alpha = 0.5f), CircleShape).clickable { ui.openMe() },
                 contentAlignment = Alignment.Center,
             ) { Image(painterResource(R.drawable.miu_logo), "আমি", Modifier.size(34.dp)) }
@@ -92,7 +99,7 @@ fun HomeScreen(app: MiuApp, ui: UiActions) {
             Box(Modifier.fillMaxWidth().height(250.dp).pointerInput(Unit) {
                 detectTapGestures(onTap = { ui.askMic() }, onLongPress = { app.miu.pet() })
             }) {
-                CatView(feel, act, level, Modifier.fillMaxSize().padding(top = 8.dp), outfit = db.settings.outfit)
+                CatView(feel, act, level, Modifier.fillMaxSize().padding(top = 8.dp), look = db.settings.look())
                 Box(Modifier.align(Alignment.TopStart).padding(14.dp).clip(RoundedCornerShape(50)).background(Color(0x33000000)).padding(horizontal = 10.dp, vertical = 4.dp)) {
                     val dotColor = if (app.miu.hasKey() || act != Act.IDLE) C.cyan else C.coral
                     Row(verticalAlignment = Alignment.CenterVertically) {

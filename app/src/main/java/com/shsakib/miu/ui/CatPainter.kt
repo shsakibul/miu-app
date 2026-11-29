@@ -16,6 +16,35 @@ import kotlin.math.sin
 
 enum class Act { IDLE, LISTENING, THINKING, TALKING }
 
+/** How Miu looks: body colour, eyes, nose, mouth and outfit (chosen in settings). */
+data class Look(
+    val color: String = "blue",
+    val eyes: String = "round",
+    val nose: String = "tri",
+    val mouth: String = "w",
+    val outfit: String = "none",
+)
+
+/** Colour sets: head(4), body(3), tail(2), belly(3), paw(2), inner ear, whisker. */
+class Pal(val head: IntArray, val body: IntArray, val tail: IntArray, val belly: IntArray, val paw: IntArray, val ear: Int, val whisker: Int)
+
+object Palettes {
+    private fun i(vararg v: Long) = v.map { it.toInt() }.toIntArray()
+    val all = linkedMapOf(
+        "blue" to Pal(i(0xFF8CFCFF, 0xFF3CC4FF, 0xFF1F7CF2, 0xFF1650C8), i(0xFF52D6FF, 0xFF2A8DF5, 0xFF1650C8), i(0xFF1B62D8, 0xFF4FD2FF), i(0xFF7FD6FF, 0xFF5BB8FA, 0xFF3A97F2), i(0xFFB5F5FF, 0xFF63C9FF), 0xFFFF9CC6.toInt(), 0xEEBFFBFF.toInt()),
+        "pink" to Pal(i(0xFFFFE0EE, 0xFFFFA8D0, 0xFFF06AAE, 0xFFC8418A), i(0xFFFFB8D9, 0xFFF27AB5, 0xFFC8418A), i(0xFFC8418A, 0xFFFFB3D6), i(0xFFFFD6E9, 0xFFFFBFDD, 0xFFF49AC6), i(0xFFFFEEF6, 0xFFFFB8D8), 0xFFFFF0F7.toInt(), 0xEEFFE6F2.toInt()),
+        "mint" to Pal(i(0xFFD8FFF0, 0xFF7EF0C6, 0xFF26C993, 0xFF13996A), i(0xFF8AF5CF, 0xFF2FD69C, 0xFF13996A), i(0xFF13996A, 0xFF8AF5CF), i(0xFFC2FBE6, 0xFF9DF3D4, 0xFF5EDDB0), i(0xFFE3FFF4, 0xFF9DF3D4), 0xFFFF9CC6.toInt(), 0xEEE3FFF4.toInt()),
+        "purple" to Pal(i(0xFFEDE0FF, 0xFFBFA0FF, 0xFF8A5CF6, 0xFF6239C9), i(0xFFC9B0FF, 0xFF9B74F8, 0xFF6239C9), i(0xFF6239C9, 0xFFC9B0FF), i(0xFFE2D5FF, 0xFFCDB8FF, 0xFFA98BFA), i(0xFFF1EAFF, 0xFFCDB8FF), 0xFFFF9CC6.toInt(), 0xEEF1EAFF.toInt()),
+        "orange" to Pal(i(0xFFFFE9C9, 0xFFFFBE6E, 0xFFF28C28, 0xFFC8661A), i(0xFFFFC27A, 0xFFF5953A, 0xFFC8661A), i(0xFFC8661A, 0xFFFFC27A), i(0xFFFFF3E0, 0xFFFFE6C4, 0xFFFFCF94), i(0xFFFFF6EA, 0xFFFFDDB0), 0xFFFF9CC6.toInt(), 0xEEFFF6EA.toInt()),
+        "white" to Pal(i(0xFFFFFFFF, 0xFFF1F4FA, 0xFFD3D9E6, 0xFFA7B0C4), i(0xFFFFFFFF, 0xFFE3E8F1, 0xFFAFB8CB), i(0xFFAFB8CB, 0xFFFFFFFF), i(0xFFFFFFFF, 0xFFF7F9FC, 0xFFE6EAF2), i(0xFFFFFFFF, 0xFFE3E8F1), 0xFFFFB3D1.toInt(), 0xEEDDE3F0.toInt()),
+        "black" to Pal(i(0xFF5A607E, 0xFF363B58, 0xFF22263D, 0xFF141726), i(0xFF4A5070, 0xFF2C3048, 0xFF141726), i(0xFF141726, 0xFF4A5070), i(0xFF6A7194, 0xFF545B7C, 0xFF3A4060), i(0xFF7C83A6, 0xFF4E5576), 0xFFFF9CC6.toInt(), 0xEEC9CFE6.toInt()),
+    )
+    val names = linkedMapOf("blue" to "নীল", "pink" to "গোলাপি", "mint" to "সবুজ", "purple" to "বেগুনি", "orange" to "কমলা", "white" to "সাদা", "black" to "কালো")
+    val eyeNames = linkedMapOf("round" to "গোল", "sparkle" to "ঝিকমিক", "cat" to "বিড়াল-চোখ", "button" to "বোতাম", "dot" to "ছোট্ট")
+    val noseNames = linkedMapOf("tri" to "ত্রিভুজ", "round" to "গোল", "heart" to "হার্ট", "none" to "নেই")
+    val mouthNames = linkedMapOf("w" to "মিউ (ω)", "smile" to "হাসি", "fang" to "দাঁত", "o" to "ছোট্ট ও", "line" to "চুপচাপ")
+}
+
 /**
  * Draws Miu (the logo cat, with a little sitting body) on any Android Canvas.
  * Everything is drawn in a 100×100 virtual box and animated from the time [t] (seconds),
@@ -29,20 +58,35 @@ class CatPainter {
     private val pink = 0xFFFF8FB1.toInt()
     private val coral = 0xFFFF6B6B.toInt()
     // Solid, softly shaded fur (lit from the top-left) so Miu looks like a real little toy cat, not glass.
-    private val headShader = RadialGradient(38f, 22f, 52f, intArrayOf(0xFF8CFCFF.toInt(), 0xFF3CC4FF.toInt(), 0xFF1F7CF2.toInt(), 0xFF1650C8.toInt()), floatArrayOf(0f, 0.35f, 0.75f, 1f), Shader.TileMode.CLAMP)
+    private var headShader: Shader = RadialGradient(38f, 22f, 52f, intArrayOf(0xFF8CFCFF.toInt(), 0xFF3CC4FF.toInt(), 0xFF1F7CF2.toInt(), 0xFF1650C8.toInt()), floatArrayOf(0f, 0.35f, 0.75f, 1f), Shader.TileMode.CLAMP)
     private val headShade = LinearGradient(0f, 44f, 0f, 63f, 0x00000000, 0x33061A66, Shader.TileMode.CLAMP)
-    private val bodyShader = RadialGradient(42f, 62f, 40f, intArrayOf(0xFF52D6FF.toInt(), 0xFF2A8DF5.toInt(), 0xFF1650C8.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
-    private val tailShader = LinearGradient(0f, 0f, 18f, -28f, 0xFF1B62D8.toInt(), 0xFF4FD2FF.toInt(), Shader.TileMode.CLAMP)
-    private val bellyShader = RadialGradient(50f, 76f, 12f, intArrayOf(0xFF7FD6FF.toInt(), 0xFF5BB8FA.toInt(), 0xFF3A97F2.toInt()), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
-    private val pawShader = LinearGradient(0f, 86f, 0f, 95f, 0xFFB5F5FF.toInt(), 0xFF63C9FF.toInt(), Shader.TileMode.CLAMP)
+    private var bodyShader: Shader = RadialGradient(42f, 62f, 40f, intArrayOf(0xFF52D6FF.toInt(), 0xFF2A8DF5.toInt(), 0xFF1650C8.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+    private var tailShader: Shader = LinearGradient(0f, 0f, 18f, -28f, 0xFF1B62D8.toInt(), 0xFF4FD2FF.toInt(), Shader.TileMode.CLAMP)
+    private var bellyShader: Shader = RadialGradient(50f, 76f, 12f, intArrayOf(0xFF7FD6FF.toInt(), 0xFF5BB8FA.toInt(), 0xFF3A97F2.toInt()), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+    private var pawShader: Shader = LinearGradient(0f, 86f, 0f, 95f, 0xFFB5F5FF.toInt(), 0xFF63C9FF.toInt(), Shader.TileMode.CLAMP)
     private val glowShader = RadialGradient(50f, 50f, 50f, intArrayOf(0x226FF3FF, 0x0C6FF3FF, 0x006FF3FF), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
     private val irisShader = RadialGradient(0f, 0f, 6.5f, intArrayOf(0xFF2A3F9E.toInt(), 0xFF101A4E.toInt(), 0xFF060A24.toInt()), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+    private var palId = "blue"
+    private var pal: Pal = Palettes.all.getValue("blue")
+
+    private fun usePalette(id: String) {
+        if (id == palId) return
+        val pl = Palettes.all[id] ?: return
+        palId = id; pal = pl
+        headShader = RadialGradient(38f, 22f, 52f, pl.head, floatArrayOf(0f, 0.35f, 0.75f, 1f), Shader.TileMode.CLAMP)
+        bodyShader = RadialGradient(42f, 62f, 40f, pl.body, floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
+        tailShader = LinearGradient(0f, 0f, 18f, -28f, pl.tail[0], pl.tail[1], Shader.TileMode.CLAMP)
+        bellyShader = RadialGradient(50f, 76f, 12f, pl.belly, floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)
+        pawShader = LinearGradient(0f, 86f, 0f, 95f, pl.paw[0], pl.paw[1], Shader.TileMode.CLAMP)
+    }
+
     private val path = Path()
     private val tmp = Path()
     private val m = Matrix()
     private val r = RectF()
 
-    fun draw(c: Canvas, w: Float, h: Float, feel: Feel, act: Act, t: Float, level: Float, body: Boolean = true, glow: Boolean = true, outfit: String = "none") {
+    fun draw(c: Canvas, w: Float, h: Float, feel: Feel, act: Act, t: Float, level: Float, body: Boolean = true, glow: Boolean = true, look: Look = Look()) {
+        usePalette(look.color)
         val boxH = if (body) 100f else 64f
         val s = min(w / 100f, h / boxH)
         c.save()
@@ -115,15 +159,15 @@ class CatPainter {
         p.shader = headShade; c.drawPath(path, p); p.shader = null
 
         drawWhiskers(c, t)
-        drawEyes(c, feel, act, t)
+        drawEyes(c, feel, act, t, look.eyes)
         // blush
         val shy = feel == Feel.SHY || feel == Feel.LOVE
         p.color = if (shy) 0xDDFF8FB1.toInt() else 0x99FF8FB1.toInt()
         val bw = if (shy) 5.6f else 4.6f
         r.set(29.5f - bw, 55f, 29.5f + bw, 59.4f); c.drawOval(r, p)
         r.set(70.5f - bw, 55f, 70.5f + bw, 59.4f); c.drawOval(r, p)
-        drawMouth(c, feel, talking, amp)
-        drawOutfit(c, outfit, t)
+        drawMouth(c, feel, talking, amp, look)
+        drawOutfit(c, look.outfit, t)
         c.restore()
 
         drawExtras(c, feel, act, t, level, body)
@@ -185,19 +229,19 @@ class CatPainter {
         earPath(true, path)
         m.reset(); m.setRotate(-rot - twitch, 30f, 32f); m.postTranslate(0f, lift); path.transform(m)
         c.drawPath(path, p)
-        p.shader = null; p.color = 0xFFFF9CC6.toInt()
+        p.shader = null; p.color = pal.ear
         tmp.reset(); tmp.moveTo(26f, 31f); tmp.lineTo(27.3f, 14f); tmp.lineTo(38f, 27f); tmp.close(); tmp.transform(m); c.drawPath(tmp, p)
         p.shader = headShader
         earPath(false, path)
         m.reset(); m.setRotate(rot, 70f, 32f); m.postTranslate(0f, lift); path.transform(m)
         c.drawPath(path, p)
-        p.shader = null; p.color = 0xFFFF9CC6.toInt()
+        p.shader = null; p.color = pal.ear
         tmp.reset(); tmp.moveTo(61f, 28f); tmp.lineTo(75.5f, 17f); tmp.lineTo(76.5f, 33f); tmp.close(); tmp.transform(m); c.drawPath(tmp, p)
         p.shader = null
     }
 
     private fun drawWhiskers(c: Canvas, t: Float) {
-        p.color = 0xEEBFFBFF.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.strokeCap = Paint.Cap.ROUND
+        p.color = pal.whisker; p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.strokeCap = Paint.Cap.ROUND
         val tw = sin(t * 3f) * 0.35f
         c.drawLine(8f, 47f + tw, 15.5f, 45.3f, p); c.drawLine(9f, 55f - tw, 16f, 51.6f, p)
         c.drawLine(92f, 47f + tw, 84.5f, 45.3f, p); c.drawLine(91f, 55f - tw, 84f, 51.6f, p)
@@ -211,7 +255,7 @@ class CatPainter {
         return min(shape(ph), shape(ph2))
     }
 
-    private fun drawEyes(c: Canvas, feel: Feel, act: Act, t: Float) {
+    private fun drawEyes(c: Canvas, feel: Feel, act: Act, t: Float, style: String) {
         val cxs = floatArrayOf(35.5f, 64.5f)
         val cy = 43.8f
         // where Miu looks
@@ -223,11 +267,11 @@ class CatPainter {
         when {
             act == Act.THINKING -> { lx = 0.6f; ly = -0.85f }
             act == Act.LISTENING -> { lx *= 0.25f; ly *= 0.2f }
-            act == Act.TALKING -> { lx = sin(t * 1.9f) * 0.75f + sin(t * 5.3f) * 0.15f; ly = sin(t * 1.3f) * 0.3f }
+            act == Act.TALKING -> { lx = sin(t * 1.3f) * 0.14f; ly = 0.05f + sin(t * 0.9f) * 0.06f } // looks into your eyes
             feel == Feel.SAD -> { ly = 0.7f; lx *= 0.3f }
             feel == Feel.SHY -> { lx = -0.7f; ly = 0.6f }
         }
-        val closedHappy = feel == Feel.HAPPY && (act != Act.LISTENING)
+        val closedHappy = feel == Feel.HAPPY && act == Act.IDLE
         for ((i, cx) in cxs.withIndex()) {
             val left = i == 0
             when {
@@ -242,9 +286,23 @@ class CatPainter {
                     p.style = Paint.Style.FILL
                 }
                 else -> {
-                    val rad = when (feel) { Feel.SURPRISED -> 12.6f; else -> if (act == Act.LISTENING) 12.0f else 11.6f }
+                    val base = when (style) { "dot" -> 4.6f; "button" -> 9.6f; else -> 11.6f }
+                    val rad = when (feel) { Feel.SURPRISED -> base * 1.09f; else -> if (act == Act.LISTENING) base * 1.04f else base }
                     val o = blink(t)
                     r.set(cx - rad, cy - rad * o, cx + rad, cy + rad * o)
+                    if (style == "dot" || style == "button") {
+                        // all-dark kawaii eyes with shiny glints
+                        val ry = if (style == "dot") rad * 1.2f * o else rad * 1.12f * o
+                        r.set(cx - rad + lx * 1.2f, cy - ry + ly, cx + rad + lx * 1.2f, cy + ry + ly)
+                        c.save(); c.translate(r.centerX(), r.centerY()); c.scale(rad / 6.5f, ry / 6.5f)
+                        p.shader = irisShader; r.set(-6.5f, -6.5f, 6.5f, 6.5f); c.drawOval(r, p); p.shader = null
+                        c.restore()
+                        if (o > 0.4f) {
+                            p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx - rad * 0.3f + lx, cy - rad * 0.45f + ly, rad * 0.26f, p)
+                            p.color = 0xBBFFFFFF.toInt(); c.drawCircle(cx + rad * 0.3f + lx, cy + rad * 0.35f + ly, rad * 0.12f, p)
+                        }
+                        continue
+                    }
                     p.color = 0xFFFFFFFF.toInt(); c.drawOval(r, p)
                     c.save()
                     tmp.reset(); tmp.addOval(r, Path.Direction.CW); c.clipPath(tmp)
@@ -253,12 +311,30 @@ class CatPainter {
                     if (feel == Feel.LOVE) {
                         heart(c, px, py + 0.5f, 5.2f, pink)
                     } else {
-                        val (prx, pry) = when (feel) { Feel.SURPRISED -> 3.1f to 3.6f; Feel.ANGRY -> 4f to 5f; else -> 5.1f to 6.5f }
-                        c.save(); c.translate(px, py); c.scale(prx / 5.1f, pry / 6.5f)
-                        p.shader = irisShader; r.set(-5.1f, -6.5f, 5.1f, 6.5f); c.drawOval(r, p); p.shader = null
-                        c.restore()
-                        p.color = 0xFFFFFFFF.toInt(); c.drawCircle(px - 1.5f, py - 2.6f, 1.7f, p)
-                        p.color = 0xBBFFFFFF.toInt(); c.drawCircle(px + 1.6f, py + 2.3f, 0.8f, p)
+                        if (style == "cat") {
+                            // green iris with a slit pupil
+                            p.color = 0xFF9BE15D.toInt(); c.drawCircle(px, py, 7.4f, p)
+                            p.color = 0xFF4FA83F.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; c.drawCircle(px, py, 7.0f, p); p.style = Paint.Style.FILL
+                            val sw = when (feel) { Feel.SURPRISED -> 3.4f; Feel.ANGRY -> 0.9f; else -> 1.6f + 0.4f * sin(t * 0.7f) }
+                            p.color = 0xFF0B1030.toInt(); r.set(px - sw, py - 6.4f, px + sw, py + 6.4f); c.drawOval(r, p)
+                            p.color = 0xFFFFFFFF.toInt(); c.drawCircle(px - 2.4f, py - 3.2f, 1.5f, p)
+                        } else {
+                            val big = style == "sparkle"
+                            val (prx, pry) = when (feel) { Feel.SURPRISED -> 3.1f to 3.6f; Feel.ANGRY -> 4f to 5f; else -> if (big) 6.2f to 7.6f else 5.1f to 6.5f }
+                            c.save(); c.translate(px, py); c.scale(prx / 5.1f, pry / 6.5f)
+                            p.shader = irisShader; r.set(-5.1f, -6.5f, 5.1f, 6.5f); c.drawOval(r, p); p.shader = null
+                            c.restore()
+                            p.color = 0xFFFFFFFF.toInt(); c.drawCircle(px - 1.5f, py - 2.6f, if (big) 2.4f else 1.7f, p)
+                            p.color = 0xBBFFFFFF.toInt(); c.drawCircle(px + 1.6f, py + 2.3f, if (big) 1.2f else 0.8f, p)
+                            if (big) {
+                                // a twinkling star glint
+                                val tw = 0.7f + 0.3f * sin(t * 3f)
+                                p.color = 0xEEFFFFFF.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = 0.6f
+                                c.drawLine(px + 2.4f - 1.4f * tw, py - 3.4f, px + 2.4f + 1.4f * tw, py - 3.4f, p)
+                                c.drawLine(px + 2.4f, py - 3.4f - 1.4f * tw, px + 2.4f, py - 3.4f + 1.4f * tw, p)
+                                p.style = Paint.Style.FILL
+                            }
+                        }
                     }
                     // a little shade under the upper lid makes the eye round and real
                     p.color = 0x14061A66; r.set(cx - rad * 0.9f, cy - rad * o, cx + rad * 0.9f, cy - rad * o * 0.62f); c.drawOval(r, p)
@@ -283,11 +359,15 @@ class CatPainter {
         }
     }
 
-    private fun drawMouth(c: Canvas, feel: Feel, talking: Boolean, amp: Float) {
+    private fun drawMouth(c: Canvas, feel: Feel, talking: Boolean, amp: Float, look: Look) {
         c.save(); c.translate(0f, 1.2f)
         // nose
-        tmp.reset(); tmp.moveTo(48.4f, 51.6f); tmp.lineTo(51.6f, 51.6f); tmp.lineTo(50f, 53.6f); tmp.close()
-        p.color = pink; c.drawPath(tmp, p)
+        when (look.nose) {
+            "none" -> {}
+            "round" -> { p.color = pink; r.set(48.3f, 51.4f, 51.7f, 53.6f); c.drawOval(r, p) }
+            "heart" -> heart(c, 50f, 52.4f, 3.6f, pink)
+            else -> { tmp.reset(); tmp.moveTo(48.4f, 51.6f); tmp.lineTo(51.6f, 51.6f); tmp.lineTo(50f, 53.6f); tmp.close(); p.color = pink; c.drawPath(tmp, p) }
+        }
         p.color = navy
         when {
             talking -> {
@@ -305,8 +385,19 @@ class CatPainter {
             }
             else -> {
                 p.style = Paint.Style.STROKE; p.strokeWidth = 1.0f; p.strokeCap = Paint.Cap.ROUND
-                r.set(46.8f, 52.2f, 50f, 55.4f); c.drawArc(r, 0f, 180f, false, p)
-                r.set(50f, 52.2f, 53.2f, 55.4f); c.drawArc(r, 0f, 180f, false, p)
+                when (look.mouth) {
+                    "smile" -> { r.set(46.5f, 51.5f, 53.5f, 56.5f); c.drawArc(r, 20f, 140f, false, p) }
+                    "o" -> { p.style = Paint.Style.FILL; c.drawCircle(50f, 55.6f, 1.2f, p) }
+                    "line" -> c.drawLine(48.6f, 55.2f, 51.4f, 55.2f, p)
+                    else -> {
+                        r.set(46.8f, 52.2f, 50f, 55.4f); c.drawArc(r, 0f, 180f, false, p)
+                        r.set(50f, 52.2f, 53.2f, 55.4f); c.drawArc(r, 0f, 180f, false, p)
+                        if (look.mouth == "fang") {
+                            p.style = Paint.Style.FILL; p.color = 0xFFFFFFFF.toInt()
+                            tmp.reset(); tmp.moveTo(51.2f, 55.1f); tmp.lineTo(52.6f, 55.1f); tmp.lineTo(51.9f, 57f); tmp.close(); c.drawPath(tmp, p)
+                        }
+                    }
+                }
                 p.style = Paint.Style.FILL
             }
         }

@@ -50,6 +50,7 @@ import com.shsakib.miu.MiuApp
 import com.shsakib.miu.alarm.Focuser
 import com.shsakib.miu.brain.Bn
 import com.shsakib.miu.data.HabitStats
+import com.shsakib.miu.data.look
 import kotlinx.coroutines.delay
 import java.time.LocalDate
 
@@ -230,7 +231,7 @@ private fun Wardrobe(app: MiuApp, db: com.shsakib.miu.data.Db) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.size(52.dp)) {
-                        CatView(com.shsakib.miu.brain.Feel.NORMAL, Act.IDLE, 0f, Modifier.fillMaxSize(), body = false, glow = false, outfit = id)
+                        CatView(com.shsakib.miu.brain.Feel.NORMAL, Act.IDLE, 0f, Modifier.fillMaxSize(), body = false, glow = false, look = db.settings.look().copy(outfit = id))
                         if (!open) Box(Modifier.fillMaxSize().background(Color(0xAA070B1E)), contentAlignment = Alignment.Center) {
                             Icon(androidx.compose.material.icons.Icons.Rounded.Lock, null, tint = C.soft, modifier = Modifier.size(18.dp))
                         }

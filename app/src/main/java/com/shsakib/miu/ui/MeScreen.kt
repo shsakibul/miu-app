@@ -60,6 +60,8 @@ import com.shsakib.miu.alarm.Alarms
 import com.shsakib.miu.brain.Bn
 import com.shsakib.miu.brain.Cities
 import com.shsakib.miu.brain.Prayer
+import com.shsakib.miu.data.look
+import androidx.compose.foundation.border
 import kotlinx.coroutines.launch
 
 @Composable
@@ -80,6 +82,29 @@ fun MeScreen(app: MiuApp, ui: UiActions, onBack: () -> Unit) {
                 Label("আমি ও মিউ")
                 Text("সেটিংস", color = C.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
             }
+        }
+
+        // ---------- appearance ----------
+        SectionTitle("মিউ-এর চেহারা")
+        Glass(Modifier.fillMaxWidth()) {
+            CatView(com.shsakib.miu.brain.Feel.NORMAL, Act.IDLE, 0f, Modifier.fillMaxWidth().height(190.dp), look = s.look())
+            Text("রং", color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Palettes.all.forEach { (id, pal) ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { app.store.setSettings { it.copy(catColor = id) } }) {
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape)
+                                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(pal.head[1]), androidx.compose.ui.graphics.Color(pal.head[3]))))
+                                .border(if (s.catColor == id) 3.dp else 1.dp, if (s.catColor == id) C.cyan else C.line, CircleShape),
+                        )
+                        Text(Palettes.names[id].orEmpty(), color = C.soft, fontSize = 11.sp)
+                    }
+                }
+            }
+            LookRow("চোখ", Palettes.eyeNames, s.eyeStyle) { v -> app.store.setSettings { it.copy(eyeStyle = v) } }
+            LookRow("নাক", Palettes.noseNames, s.noseStyle) { v -> app.store.setSettings { it.copy(noseStyle = v) } }
+            LookRow("মুখ", Palettes.mouthNames, s.mouthStyle) { v -> app.store.setSettings { it.copy(mouthStyle = v) } }
+            Text("সাজ (টুপি, চশমা…) পাওয়া যায় “অভ্যাস” পেজে।", color = C.soft, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
         }
 
         // ---------- profile & skills ----------
@@ -286,6 +311,14 @@ private fun Field(v: String, on: (String) -> Unit, label: String, minLines: Int 
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp), minLines = minLines,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), colors = fieldColors(),
     )
+}
+
+@Composable
+private fun LookRow(title: String, options: Map<String, String>, current: String, onPick: (String) -> Unit) {
+    Text(title, color = C.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (id, name) -> Pill(name, current == id) { onPick(id) } }
+    }
 }
 
 @Composable

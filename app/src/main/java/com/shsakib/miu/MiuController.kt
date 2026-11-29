@@ -51,6 +51,8 @@ class MiuController(private val app: MiuApp) {
     val lastReply = MutableStateFlow("")
     /** Asks the screen to request a permission (e.g. contacts) — the Activity watches this. */
     val needPermission = MutableStateFlow<String?>(null)
+    /** Set when the owner says "চলে যাও" — the floating Miu hides. */
+    val goAway = MutableStateFlow(0L)
     private var pendingImage: String? = null
 
     val act: StateFlow<Act> = combine(busy, app.voice.speaking, app.ear.listening, live) { bz, sp, li, lv ->
@@ -162,6 +164,12 @@ class MiuController(private val app: MiuApp) {
             BanglaTime.parse(text, now)?.let { at -> pendingRemind = null; createReminder(title, at, alarm, Rules.repeatOf(text)); return }
         }
 
+        if (image == null && Rules.wantsGoAway(text)) {
+            setFeel(Feel.HAPPY, 2500)
+            say(listOf("আচ্ছা, যাচ্ছি! ডাকলেই আবার চলে আসব।", "ঠিক আছে, দরকার হলে “শোনো মিউ” বলো!").random())
+            goAway.value = System.currentTimeMillis()
+            return
+        }
         if (image == null) Rules.instant(text, store.value, now)?.let { setFeel(Feel.HAPPY, 4000); say(it); return }
 
         if (!hasKey()) { offline(text, now); return }

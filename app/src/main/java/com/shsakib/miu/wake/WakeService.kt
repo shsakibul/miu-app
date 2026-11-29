@@ -33,6 +33,7 @@ import com.shsakib.miu.brain.Feel
 import com.shsakib.miu.ui.Act
 import com.shsakib.miu.ui.CatSurface
 import com.shsakib.miu.ui.MainActivity
+import com.shsakib.miu.data.look
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -81,6 +82,15 @@ class WakeService : Service() {
         }
         overlay = Overlay(this)
         scope.launch { loop() }
+        scope.launch {
+            val app = MiuApp.get(this@WakeService)
+            app.miu.goAway.collect { stamp ->
+                if (stamp == 0L) return@collect
+                delay(400)
+                withTimeoutOrNull(8000) { app.voice.speaking.first { !it } }
+                overlay?.hide()
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -193,8 +203,7 @@ class WakeService : Service() {
                 combine(app.ear.listening, app.miu.busy, app.voice.speaking) { a, b, c -> a || b || c }.first { !it }
             }
         } finally {
-            holding = false
-            overlay?.hideSoon()
+            holding = false   // Miu stays on screen until told "চলে যাও" or swiped away
         }
     }
 
@@ -246,7 +255,7 @@ class Overlay(private val ctx: Context) {
         if (root != null) return
         if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(ctx)) return
         val app = MiuApp.get(ctx)
-        val c = CatSurface(ctx).apply { body = false; outfit = app.store.value.settings.outfit }
+        val c = CatSurface(ctx).apply { body = false; look = app.store.value.settings.look() }
         val b = TextView(ctx).apply {
             setTextColor(0xFFF2F5FF.toInt()); textSize = 15f; maxWidth = dp(260)
             typeface = runCatching { android.graphics.Typeface.createFromAsset(ctx.assets, "fonts/NotoSansBengali.ttf") }.getOrNull()
@@ -279,7 +288,12 @@ class Overlay(private val ctx: Context) {
                     if (moved) { lp.x = ox - dx; lp.y = oy - dy; runCatching { wm.updateViewLayout(r, lp) } }
                 }
             }
-            if (moved && e.action == MotionEvent.ACTION_UP) { moved = false; true } else { v.onTouchEvent(e); true }
+            if (moved && e.action == MotionEvent.ACTION_UP) {
+                moved = false
+                // swiped off the bottom or the side → go away
+                if (lp.y < -dp(24) || lp.x < -dp(50)) hide()
+                true
+            } else { v.onTouchEvent(e); true }
         }
         runCatching { wm.addView(r, lp) }.onFailure { return }
         root = r; cat = c; bubble = b

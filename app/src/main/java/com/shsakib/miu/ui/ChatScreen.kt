@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shsakib.miu.MiuApp
 import com.shsakib.miu.data.ChatMsg
+import com.shsakib.miu.data.look
 
 @Composable
 fun ChatScreen(app: MiuApp, ui: UiActions) {
@@ -72,7 +74,7 @@ fun ChatScreen(app: MiuApp, ui: UiActions) {
     Column(Modifier.fillMaxSize().imePadding().padding(bottom = if (imeVisible) 6.dp else 96.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(64.dp).clip(CircleShape).background(C.card2).border(1.dp, C.line, CircleShape)) {
-                CatView(feel, act, level, Modifier.fillMaxSize(), body = false, glow = false, outfit = db.settings.outfit)
+                CatView(feel, act, level, Modifier.fillMaxSize(), body = false, glow = false, look = db.settings.look())
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -88,6 +90,9 @@ fun ChatScreen(app: MiuApp, ui: UiActions) {
             }
             Pill(if (db.settings.autoListen) "আড্ডা চালু" else "আড্ডা মোড", db.settings.autoListen) {
                 app.store.setSettings { it.copy(autoListen = !it.autoListen) }
+            }
+            Box(Modifier.padding(start = 6.dp).size(36.dp).clip(CircleShape).background(C.card2).clickable { ui.openMe() }, contentAlignment = Alignment.Center) {
+                Icon(androidx.compose.material.icons.Icons.Rounded.Settings, "সেটিংস", tint = C.text, modifier = Modifier.size(18.dp))
             }
             if (busy) Box(Modifier.padding(start = 6.dp).size(36.dp).clip(CircleShape).background(C.card2).clickable { app.miu.stop() }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Close, "থামো", tint = C.coral, modifier = Modifier.size(18.dp))

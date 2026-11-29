@@ -68,8 +68,14 @@ data class Settings(
     val cerebrasKey: String = "",
     val openrouterKey: String = "",
     val mistralKey: String = "",
+    val nvidiaKey: String = "",
+    val cohereKey: String = "",
     val checkinEnabled: Boolean = true,
     val outfit: String = "none",
+    val catColor: String = "blue",
+    val eyeStyle: String = "round",
+    val noseStyle: String = "tri",
+    val mouthStyle: String = "w",
     val geminiModel: String = "gemini-flash-lite-latest",
     val pitch: Float = 1.25f,
     val rate: Float = 1.0f,
@@ -140,12 +146,12 @@ class Store(private val ctx: Context) {
         runCatching { onChange?.invoke() }
     }
 
-    fun exportJson(): String = json.encodeToString(Db.serializer(), value.copy(settings = value.settings.copy(geminiKey = "", groqKey = "", cerebrasKey = "", openrouterKey = "", mistralKey = "")))
+    fun exportJson(): String = json.encodeToString(Db.serializer(), value.copy(settings = value.settings.copy(geminiKey = "", groqKey = "", cerebrasKey = "", openrouterKey = "", mistralKey = "", nvidiaKey = "", cohereKey = "")))
 
     fun importJson(text: String): Boolean = runCatching {
         val d = json.decodeFromString(Db.serializer(), text)
         val keep = value.settings
-        update { d.copy(settings = d.settings.copy(geminiKey = keep.geminiKey, groqKey = keep.groqKey, cerebrasKey = keep.cerebrasKey, openrouterKey = keep.openrouterKey, mistralKey = keep.mistralKey, onboarded = true)) }
+        update { d.copy(settings = d.settings.copy(geminiKey = keep.geminiKey, groqKey = keep.groqKey, cerebrasKey = keep.cerebrasKey, openrouterKey = keep.openrouterKey, mistralKey = keep.mistralKey, nvidiaKey = keep.nvidiaKey, cohereKey = keep.cohereKey, onboarded = true)) }
         true
     }.getOrDefault(false)
 
@@ -214,13 +220,16 @@ class Store(private val ctx: Context) {
 
 }
 
+fun Settings.look() = com.shsakib.miu.ui.Look(catColor, eyeStyle, noseStyle, mouthStyle, outfit)
+
 fun Settings.keyMap() = mapOf(
-    "gemini" to geminiKey, "groq" to groqKey, "cerebras" to cerebrasKey, "openrouter" to openrouterKey, "mistral" to mistralKey,
+    "gemini" to geminiKey, "groq" to groqKey, "nvidia" to nvidiaKey, "cohere" to cohereKey, "openrouter" to openrouterKey,
 )
 
 fun Settings.withKey(id: String, key: String) = when (id) {
     "gemini" -> copy(geminiKey = key); "groq" -> copy(groqKey = key); "cerebras" -> copy(cerebrasKey = key)
-    "openrouter" -> copy(openrouterKey = key); "mistral" -> copy(mistralKey = key); else -> this
+    "openrouter" -> copy(openrouterKey = key); "mistral" -> copy(mistralKey = key)
+    "nvidia" -> copy(nvidiaKey = key); "cohere" -> copy(cohereKey = key); else -> this
 }
 
 object HabitStats {

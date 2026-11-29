@@ -151,6 +151,11 @@ object Rules {
     /** "মনে আছে…?", "আগে বলেছিলাম…" — look in older chats. */
     fun wantsRecall(text: String) = has(Bn.norm(text), "মনে আছে", "মনে পড়ে", "আগে বলেছিলাম", "আগে বলছিলাম", "বলেছিলাম", "গতকাল", "সেদিন", "গত সপ্তাহে", "আগের দিন", "remember")
 
+    fun wantsGoAway(text: String): Boolean {
+        val t = Bn.norm(text).trim()
+        return t.length < 30 && has(t, "চলে যাও", "চলে যা", "এখন যাও", "যাও তো", "লুকাও", "লুকিয়ে যাও", "বিদায়", "সরে যাও", "বন্ধ হও", "go away", "bye")
+    }
+
     fun wantsWeather(text: String) = has(Bn.norm(text), "আবহাওয়া", "বৃষ্টি", "গরম", "ঠান্ডা", "শীত", "তাপমাত্রা", "রোদ", "ছাতা", "weather")
 
     /** Used when no AI key is set, or as a safety net when the AI forgot the command. */

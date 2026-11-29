@@ -111,7 +111,7 @@ fun MiuTheme(content: @Composable () -> Unit) {
 
 /** Miu, animated. */
 @Composable
-fun CatView(feel: Feel, act: Act, level: Float, modifier: Modifier = Modifier, body: Boolean = true, glow: Boolean = true, outfit: String = "none") {
+fun CatView(feel: Feel, act: Act, level: Float, modifier: Modifier = Modifier, body: Boolean = true, glow: Boolean = true, look: Look = Look()) {
     val painter = remember { CatPainter() }
     var t by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
@@ -120,7 +120,7 @@ fun CatView(feel: Feel, act: Act, level: Float, modifier: Modifier = Modifier, b
     }
     Canvas(modifier) {
         val tt = t
-        drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, feel, act, tt, level, body, glow, outfit) }
+        drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, feel, act, tt, level, body, glow, look) }
     }
 }
 
@@ -130,11 +130,11 @@ class CatSurface(ctx: Context) : View(ctx) {
     var act = Act.IDLE
     var level = 0f
     var body = true
-    var outfit = "none"
+    var look = Look()
     private val painter = CatPainter()
     private val start = SystemClock.uptimeMillis()
     override fun onDraw(canvas: android.graphics.Canvas) {
-        painter.draw(canvas, width.toFloat(), height.toFloat(), feel, act, (SystemClock.uptimeMillis() - start) / 1000f, level, body, true, outfit)
+        painter.draw(canvas, width.toFloat(), height.toFloat(), feel, act, (SystemClock.uptimeMillis() - start) / 1000f, level, body, true, look)
         postInvalidateOnAnimation()
     }
 }
