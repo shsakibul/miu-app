@@ -1,5 +1,7 @@
 package com.shsakib.miu.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -184,7 +186,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-            val imeVisible = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+            val imeVisible = WindowInsets.isImeVisible
             if (!me && !imeVisible) BottomBar(t, onTab = { t = it }, onMic = ::askMic, Modifier.align(Alignment.BottomCenter))
         }
     }
